@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using UnityEngine;
+using DG.Tweening;
 using Bulldozer.Player.Persistence;
 namespace Bulldozer.Player
 {
@@ -20,30 +21,36 @@ namespace Bulldozer.Player
         // Hopper flight that precedes each processing countdown, and the short pauses
         // before a first item / first loaded block starts moving.
         const float FeedSeconds=.3f, StartDelay=.25f, TruckFlightSeconds=.45f, TruckTransferInterval=.3f;
-        // Truck bed grid (local to the cargo root): a floor layer filled in a spread-out
-        // order so blocks never overlap and even a partial load looks like it covers the bed.
-        // Measured against the delivery truck bed (about 2.7 m long x 1.2 m wide, cargo root at its rear-centre).
-        public Vector2 truckSlotOrigin=new Vector2(-.6f,-.05f);
-        public Vector2 truckSlotSpacing=new Vector2(.7f,.5f);
-        public float truckLayerHeight=.2f;
-        static readonly Vector2Int[] TruckSlotOrder={new Vector2Int(0,0),new Vector2Int(2,1),new Vector2Int(1,0),new Vector2Int(0,1),new Vector2Int(2,0),new Vector2Int(1,1)};
+        // Truck bed pallet (local to the cargo root, which sits at the bed's rear-centre; the cab is +x).
+        // Blocks show 1.6x larger in the truck and pack a tight 4 x 2 pallet from the cab backwards,
+        // so even two blocks read as real cargo instead of small dots spread over a 2.7 m bed.
+        [Header("Truck bed pallet")]
+        public Vector2 truckPalletCenter=new Vector2(.1f,.2f);
+        public Vector2 truckPalletSpacing=new Vector2(.44f,.6f);
+        [Min(.5f)] public float truckItemScale=1.6f;
+        const float RefinedHeight=.13f;
         public Vector3 TruckSlot(int index)
         {
-            var cell=TruckSlotOrder[index%TruckSlotOrder.Length];int layer=index/TruckSlotOrder.Length;
-            // Deterministic jitter keeps a load natural without per-frame randomness.
-            float jx=((index*37)%7-3)*.01f,jz=((index*53)%7-3)*.01f;
-            return new Vector3(truckSlotOrigin.x+cell.x*truckSlotSpacing.x+jx,layer*truckLayerHeight,truckSlotOrigin.y+cell.y*truckSlotSpacing.y+jz);
+            int cell=index%8,layer=index/8,column=cell/2,row=cell%2;
+            // Tiny deterministic offsets keep the pallet hand-stacked without letting corners touch.
+            float jx=((index*37)%5-2)*.006f,jz=((index*53)%5-2)*.006f;
+            float half=RefinedHeight*truckItemScale*.5f;
+            return new Vector3(truckPalletCenter.x+(1.5f-column)*truckPalletSpacing.x+jx,half+layer*RefinedHeight*truckItemScale,truckPalletCenter.y+(row-.5f)*truckPalletSpacing.y+jz);
         }
         MinerEquipment equipment; MinerController player;
         int[] shownInput,shownOutput,shownLoading;
         readonly int[][] shownTrucks=new int[2][];
+        // Blocks still in the air per truck: their bed slot stays hidden until the flight lands.
+        readonly int[] landing=new int[2];
+        public int PendingTruckLandings=>landing[0]+landing[1];
+        public int TruckLandings {get;private set;}
         readonly int[][] departingItems={Array.Empty<int>(),Array.Empty<int>()};
         int activeTruck;
         string[] quarryBlockIds;
         float poll,processing,transfer,inputReady,loadingReady,truckTransfer;
         bool feeding;
         float nextProgressSave;
-        public int TruckCapacity=>2+(equipment?equipment.TrucksCompleted:0)%4;
+        public int TruckCapacity=>QuarryBalance.OrderSize(equipment?equipment.TrucksCompleted:0);
         public float ProcessingSeconds=>secondsPerItem*QuarryBalance.ProcessingMultiplier(equipment?equipment.RoundIndex:0);
         public float ProcessingRemaining=>Mathf.Clamp(ProcessingSeconds+FeedSeconds-processing,0,ProcessingSeconds);
         public TruckDelivery ActiveTruck=>activeTruck==0?delivery:secondDelivery;
@@ -158,15 +165,34 @@ namespace Bulldozer.Player
             }
             if(!equipment.Commit(s))return false;
             // Land on the exact bed slot this block will occupy, not the cargo root.
-            if(effects)effects.Fly(id,loadingStack.position,truck.cargo.TransformPoint(TruckSlot(loaded.Length-1)),null,TruckFlightSeconds);Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Place,truck.cargo.position);
+            int truckIndex=activeTruck,slot=loaded.Length-1;
+            if(effects&&slot<8){landing[truckIndex]++;float scale=truckItemScale*truck.cargo.lossyScale.x/Mathf.Max(.0001f,effects.transform.lossyScale.x);
+                effects.Fly(id,loadingStack.position,truck.cargo.TransformPoint(TruckSlot(slot)),null,TruckFlightSeconds,truck.cargo.rotation*TruckSlotRotation(slot),()=>Landed(truckIndex,slot,id),scale);}
+            else Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Place,truck.cargo.position);
             if(complete)
             {
                 departingItems[activeTruck]=loaded;truck.loadedCount=loaded.Length;truck.orderCapacity=capacity;truck.Dispatch();Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Delivery,truck.transform.position);
                 Status("Delivery +$"+payment+(bonus?" | 3-delivery bonus +$30!":""));
+                // Orders only grow; say so when the next truck wants more blocks.
+                if(TruckCapacity>capacity)Bulldozer.UI.QuarryGameUI.Instance?.Notify("BIGGER ORDERS - TRUCKS NOW TAKE "+TruckCapacity);
                 if(rewardFeedback)rewardFeedback.PlayReward(truck.cargo.position,payment);
                 if(Truck(1-activeTruck))activeTruck=1-activeTruck;
             }
             Refresh();return true;
+        }
+        public static Quaternion TruckSlotRotation(int index)=>Quaternion.Euler(0,((index*29)%5-2)*1.2f,0);
+        // Touch-down: the slot block appears with a squash, the truck dips on its springs, dust puffs and the counter ticks.
+        void Landed(int truckIndex,int slot,int id)
+        {
+            landing[truckIndex]=Mathf.Max(0,landing[truckIndex]-1);TruckLandings++;
+            if(!this||!equipment)return;Refresh();
+            var truck=Truck(truckIndex);if(!truck||!truck.cargo||!truck.cargo.gameObject.activeInHierarchy||slot>=truck.cargo.childCount)return;
+            var item=truck.cargo.GetChild(slot);if(!item.gameObject.activeSelf)return;
+            item.DOKill(true);item.localScale=Vector3.one*truckItemScale;item.DOPunchScale(new Vector3(.22f,-.3f,.22f)*truckItemScale,.3f,5,.6f).SetLink(item.gameObject);
+            var body=truck.transform;body.DOKill(true);body.DOPunchScale(Vector3.Scale(body.localScale,new Vector3(.012f,-.035f,.012f)),.32f,4,.6f).SetLink(truck.gameObject);
+            if(truck.counter){var label=truck.counter.transform;label.DOKill(true);label.DOPunchScale(label.localScale*.28f,.3f,5,.5f).SetLink(truck.gameObject);}
+            if(equipment.drops)equipment.drops.LandingPuff(item.position,id);
+            Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Place,item.position);Bulldozer.UI.QuarryHaptics.Play(Bulldozer.UI.QuarryHaptics.Kind.Pickup);
         }
         void Status(string text)=>player.visual.GetComponent<MinerMining>().ShowStatus(text);
         // Only the final exhausted-quarry load may leave below capacity. Commit payment
@@ -207,6 +233,8 @@ namespace Bulldozer.Player
                 if(!truck.IsBusy)departingItems[i]=Array.Empty<int>();
                 int[] items=truck.ShowDepartingCargo?departingItems[i]:i==activeTruck&&!truck.IsBusy?s.truckItems:Array.Empty<int>();
                 Stack(truck.cargo,items,ref shownTrucks[i],true);
+                int shownCount=Mathf.Min(items.Length,8);
+                for(int k=0;k<shownCount&&k<truck.cargo.childCount;k++){bool show=k<shownCount-landing[i];var child=truck.cargo.GetChild(k).gameObject;if(child.activeSelf!=show)child.SetActive(show);}
                 if(!truck.IsBusy){truck.loadedCount=items.Length;truck.orderCapacity=TruckCapacity;}
             }
         }
@@ -218,8 +246,8 @@ namespace Bulldozer.Player
             {
                 var item=root.GetChild(i);item.gameObject.SetActive(i<visible);if(i>=visible)continue;
                 bool refined=MiningResources.Refined(items[i]);
-                item.localPosition=truckBed?TruckSlot(i):new Vector3((i%2)*.28f,(i/4)*.17f,(i/2%2)*.37f);item.localScale=Vector3.one;
-                item.localRotation=truckBed?Quaternion.Euler(0,((i*29)%5-2)*4f,0):refined?Quaternion.identity:Quaternion.Euler(0,i*67+items[i]*23,0);
+                item.localPosition=truckBed?TruckSlot(i):new Vector3((i%2)*.28f,(i/4)*.17f,(i/2%2)*.37f);item.localScale=truckBed?Vector3.one*truckItemScale:Vector3.one;
+                item.localRotation=truckBed?TruckSlotRotation(i):refined?Quaternion.identity:Quaternion.Euler(0,i*67+items[i]*23,0);
                 item.GetComponent<MeshFilter>().sharedMesh=equipment.MeshForItem(items[i]);
                 if(stockMaterials!=null&&stockMaterials.Length==12)item.GetComponent<Renderer>().sharedMaterial=stockMaterials[items[i]];
             }

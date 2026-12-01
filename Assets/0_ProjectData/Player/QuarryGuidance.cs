@@ -23,6 +23,14 @@ namespace Bulldozer.Player
         public Material pathMaterial;
         public int agentTypeId;
         public bool useQueuedUINotifications;
+        [Header("Objective card")]
+        public UnityEngine.UI.Image goalIcon;
+        [Tooltip("One sprite per Goal value: Mine, PickUp, Refine, Collect, Load, Upgrade, Finished, Return.")]
+        public Sprite[] goalSprites;
+        public float expandedHeight=126,collapsedHeight=54;
+        [Tooltip("Heading inset from the card top while expanded; collapsed, the heading is centred.")]
+        public float headingInset=14;
+        int headingState=-1;
         public Goal CurrentGoal {get;private set;}
         public Vector3 Destination {get;private set;}
         public bool HasRoute {get;private set;}
@@ -51,8 +59,12 @@ namespace Bulldozer.Player
             float age=Time.unscaledTime-changedAt,t=Mathf.Clamp01(age/.35f),ease=1-Mathf.Pow(1-t,3);
             bool expanded=cameraHint||age<5f;
             message.gameObject.SetActive(expanded);
-            dialog.sizeDelta=new Vector2(dialog.sizeDelta.x,expanded?126:54);
-            dialog.anchoredPosition=restingPosition+Vector2.up*(1-ease)*28;dialogGroup.alpha=ease;
+            dialog.sizeDelta=new Vector2(dialog.sizeDelta.x,expanded?expandedHeight:collapsedHeight);
+            if(headingState!=(expanded?1:0)){headingState=expanded?1:0;var r=heading.rectTransform;float h=r.rect.height,top=expanded?headingInset:Mathf.Max(0,(collapsedHeight-h)*.5f);r.offsetMax=new Vector2(r.offsetMax.x,-top);r.offsetMin=new Vector2(r.offsetMin.x,-top-h);}
+            // New objectives slide in from the left edge with a small overshoot; the icon wiggles once.
+            float back=1+2.70158f*Mathf.Pow(t-1,3)+1.70158f*Mathf.Pow(t-1,2);
+            dialog.anchoredPosition=restingPosition+Vector2.left*(1-back)*90;dialogGroup.alpha=ease;
+            if(goalIcon)goalIcon.rectTransform.localRotation=Quaternion.Euler(0,0,age<1.4f?Mathf.Sin(age*20)*14*Mathf.Exp(-age*3):0);
             dialog.localScale=Vector3.one*(1+Mathf.Sin(t*Mathf.PI)*.035f);
             message.maxVisibleCharacters=cameraHint?int.MaxValue:Mathf.CeilToInt(Mathf.Max(0,age-.12f)*65);
             completionLabel.gameObject.SetActive(!useQueuedUINotifications&&Time.unscaledTime<celebrateUntil);
@@ -96,6 +108,7 @@ namespace Bulldozer.Player
             lastDeliveries=s.trucksCompleted;lastLevel=s.damageLevel+s.capacityLevel+s.speedLevel;
             CurrentGoal=goal;Destination=target;currentBody=body;
             tint=goal==Goal.Load||goal==Goal.Upgrade?new Color(.5f,.8f,.66f,.72f):new Color(.93f,.7f,.32f,.72f);
+            if(changed&&goalIcon&&goalSprites!=null&&(int)goal<goalSprites.Length&&goalSprites[(int)goal])goalIcon.sprite=goalSprites[(int)goal];
             if(changed){changedAt=Time.unscaledTime;heading.text=title;message.text=body;stepLabel.text="QUARRY GUIDE  /  "+step+" OF 5";progress.fillAmount=step/5f;accent.color=progress.color=tint;initialized=true;}
             CalculateRoute();
         }
@@ -112,7 +125,8 @@ namespace Bulldozer.Player
                 {
                     Vector3 dir=side==0?Vector3.back:side==1?Vector3.left:side==2?Vector3.right:Vector3.forward;
                     Vector3 candidate=b.center+Vector3.Scale(dir,b.extents)+dir*(rock.naturalBoulder?.45f:.65f);candidate.y=0;
-                    float distance=(candidate-player.transform.position).sqrMagnitude;if(distance>=best)continue;
+                    // Lead to ordinary rocks first; tough ones are a choice until they are all that is left.
+                    float distance=(candidate-player.transform.position).sqrMagnitude+(rock.Tough?36:0);if(distance>=best)continue;
                     if(NavMesh.SamplePosition(candidate,out var hit,.35f,filter)&&Mathf.Abs(hit.position.y-player.transform.position.y)<.8f){best=distance;chosen=hit.position;}
                 }
             }

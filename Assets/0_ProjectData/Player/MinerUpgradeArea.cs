@@ -21,7 +21,7 @@ namespace Bulldozer.Player
         {
             if(useQuarryUI)return;
             bool inside=player&&!player.InputBlocked&&MiningProduction.Contains(zone,player.transform.position);panel.SetActive(inside);if(!inside)return;
-            damageText.text=equipment.DamageLevel>=10?"PICKAXE MAX":$"PICKAXE {equipment.Damage} > {equipment.Damage+1}\n${equipment.DamageCost}";
+            damageText.text=equipment.DamageLevel>=10?"PICKAXE MAX":$"PICKAXE {equipment.Damage} > {equipment.NextDamage}\n${equipment.DamageCost}";
             capacityText.text=equipment.CapacityLevel>=15?"RACK MAX":$"RACK {equipment.Capacity} > {equipment.Capacity+1}\n${equipment.CapacityCost}";
             damageButton.interactable=equipment.DamageLevel<10&&equipment.Coins>=equipment.DamageCost;
             capacityButton.interactable=equipment.CapacityLevel<15&&equipment.Coins>=equipment.CapacityCost;

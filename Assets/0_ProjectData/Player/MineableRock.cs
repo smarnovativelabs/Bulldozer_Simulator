@@ -20,6 +20,17 @@ namespace Bulldozer.Player
         public Renderer rockRenderer;
         public GameObject cracks;
         public int Health {get;private set;}
+        public bool Tough {get;private set;}
+        // One darker material per source material, shared by every tough rock (SRP batcher friendly).
+        static readonly System.Collections.Generic.Dictionary<Material,Material> toughMaterials=new System.Collections.Generic.Dictionary<Material,Material>();
+        static int toughHintRound=-1;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetTough(){toughMaterials.Clear();toughHintRound=-1;}
+        void MakeTough()
+        {
+            Tough=true;var source=rockRenderer.sharedMaterial;if(!source)return;
+            if(!toughMaterials.TryGetValue(source,out var tough)||!tough){tough=new Material(source){name=source.name+" (Tough)"};var c=source.color;tough.color=new Color(c.r*.58f,c.g*.62f,c.b*.7f,c.a);toughMaterials[source]=tough;}
+            rockRenderer.sharedMaterial=tough;baseColor=tough.color;
+        }
         public bool Depleted=>Health<=0;
         public Collider HitCollider {get;private set;}
         MaterialPropertyBlock block;Vector3 baseScale,basePosition;Color baseColor;float flash;
@@ -31,6 +42,7 @@ namespace Bulldozer.Player
             if(e&&!Available(e.Snapshot)&&!requiresCopperRidge){gameObject.SetActive(false);return;}
             if(e){int round=e.Snapshot.roundIndex;maxHealth=Persistence.ExcavationRules.Health(maxHealth,round,blockId,transform.position.z<4.1f||Mathf.Abs(transform.position.x)>7.4f);Health=maxHealth;
                 if(round==0&&e.Snapshot.shortFirstShift&&starterHealth>0)Health=maxHealth=starterHealth;
+                if(Persistence.ExcavationRules.Tough(round,blockId,starterHealth)){Health=maxHealth=Persistence.ExcavationRules.ToughHealth(round);MakeTough();}
                 if(naturalBoulder&&round>0)rockRenderer.transform.Rotate(0,(round%4)*13,0,Space.Self);
                 if(e.IsBlockDepleted(blockId)){Health=0;Hide();}
                 else Health=Mathf.Max(1,maxHealth-e.SavedRockDamage(blockId));}
@@ -49,6 +61,8 @@ namespace Bulldozer.Player
             if(Health>collector.Damage&&!collector.SaveRockDamage(blockId,maxHealth-Health+collector.Damage))return false;
             Health=Mathf.Max(0,Health-collector.Damage);flash=.24f;
             if(!Depleted)impactTween?.Restart();
+            // First tough rock each shift explains why it takes longer.
+            if(Tough&&!Depleted&&Health>collector.Damage*2&&toughHintRound!=collector.Snapshot.roundIndex){toughHintRound=collector.Snapshot.roundIndex;Bulldozer.UI.QuarryGameUI.Instance?.Notify("TOUGH ROCK! UPGRADE YOUR PICKAXE");}
             RefreshCracks();
             Vector3 normal=collector.transform.position-HitCollider.bounds.center;normal.y=.15f;normal.Normalize();
             if(collector.drops)collector.drops.Impact(point,normal,Depleted,resourceType);

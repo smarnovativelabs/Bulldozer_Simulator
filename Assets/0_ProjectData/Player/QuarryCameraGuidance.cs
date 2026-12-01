@@ -14,6 +14,19 @@ namespace Bulldozer.Player
         public float blendSeconds=.65f,holdSeconds=2f;
         [Min(1)] public float introRevealSeconds=3f;
         [Min(.5f)] public float introReturnSeconds=1.3f;
+        [Header("Cinematic feel")]
+        [Tooltip("Hint shots keep drifting (orbit + slow push-in) instead of holding still.")]
+        public float hintOrbitDegrees=7f,hintPushIn=.45f;
+        [Tooltip("Optional black bars that slide in while a shot plays.")]
+        public RectTransform letterboxTop,letterboxBottom;
+        public float letterboxHeight=120;
+        [Tooltip("HUD controls faded out while a shot plays (joystick, bag, upgrades).")]
+        public CanvasGroup[] hideDuringShot;
+        [Tooltip("Hint blends lengthen with travel distance so far targets glide instead of whip.")]
+        public float blendPerMetre=.06f,maxBlendSeconds=1.8f;
+        float shotBlend;
+        float bars;Vector3 hintAim,hintOffset;
+        public float LetterboxAmount=>bars;
         public bool Playing {get;private set;}
         public int ActiveCue {get;private set;}
         public int ShotsStarted {get;private set;}
@@ -70,8 +83,9 @@ namespace Bulldozer.Player
                     (Touchscreen.current!=null&&Touchscreen.current.primaryTouch.press.wasPressedThisFrame)||
                     (Keyboard.current!=null&&(Keyboard.current.spaceKey.wasPressedThisFrame||Keyboard.current.escapeKey.wasPressedThisFrame))||
                     (Gamepad.current!=null&&Gamepad.current.buttonSouth.wasPressedThisFrame));
-                if(ActiveCue==PlayerIntro&&!returning)UpdateIntroPose();
-                if(!returning&&(skip||Time.unscaledTime-began>=(ActiveCue==PlayerIntro?introRevealSeconds:blendSeconds+holdSeconds)))Return();
+                if(ActiveCue==PlayerIntro&&!returning){if(skip)Return();else{UpdateIntroPose();return;}}
+                if(ActiveCue!=PlayerIntro)UpdateHintPose();
+                if(!returning&&(skip||Time.unscaledTime-began>=shotBlend+holdSeconds))Return();
                 if(returning&&Time.unscaledTime>=returnAt)Finish();
                 return;
             }
@@ -117,11 +131,42 @@ namespace Bulldozer.Player
             home.gameObject.SetActive(true);
             introPrepared=true;returning=false;
         }
+        // One continuous flight from the quarry overview down behind the miner: it eases in once and
+        // eases out once, exactly onto the follow pose, so the camera never stops mid-shot.
         void UpdateIntroPose()
         {
-            float t=Mathf.SmoothStep(0,1,Mathf.Clamp01((Time.unscaledTime-began)/introRevealSeconds));
-            var position=Vector3.Lerp(introStart,introEnd,t)+introArc*(4*t*(1-t));
-            focus.transform.SetPositionAndRotation(position,Quaternion.LookRotation(introAim-position));
+            float raw=Mathf.Clamp01((Time.unscaledTime-began)/(introRevealSeconds+introReturnSeconds));
+            float t=.5f-.5f*Mathf.Cos(raw*Mathf.PI);
+            follow.GetFollowPose(out homePosition,out homeRotation);
+            var approach=homePosition+homeRotation*Vector3.back*5f+Vector3.up*2.5f;
+            var position=Bezier(introStart,introEnd+introArc,approach,homePosition,t);
+            var pivot=guide.player.transform.position+Vector3.up*1.35f;
+            var aim=Vector3.Lerp(introAim,pivot,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f,.85f,raw)));
+            var look=Quaternion.LookRotation(aim-position);
+            var rotation=Quaternion.Slerp(look,homeRotation,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.7f,1,raw)));
+            focus.transform.SetPositionAndRotation(position,rotation);
+            if(raw>=1){brain.ManualUpdate();Finish();}
+        }
+        static Vector3 Bezier(Vector3 a,Vector3 b,Vector3 c,Vector3 d,float t){float u=1-t;return u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d;}
+        // Hint shots slowly orbit and push in for their whole duration, so blends never meet a still camera.
+        void UpdateHintPose()
+        {
+            float age=Time.unscaledTime-began,span=shotBlend*2+holdSeconds;
+            float angle=(age/span-.5f)*hintOrbitDegrees;float push=Mathf.Clamp01(age/span)*hintPushIn;
+            var offset=Quaternion.AngleAxis(angle,Vector3.up)*hintOffset;offset-=offset.normalized*push;
+            focus.transform.SetPositionAndRotation(hintAim+offset,Quaternion.LookRotation(-offset));
+        }
+        void UpdateLetterbox()
+        {
+            float target=Playing||introPrepared?1:0;
+            if(Mathf.Approximately(bars,target)&&(!letterboxTop||letterboxTop.gameObject.activeSelf==(bars>0)))return;
+            bars=Mathf.MoveTowards(bars,target,Time.unscaledDeltaTime/.45f);float e=bars*bars*(3-2*bars);
+            foreach(var bar in new[]{letterboxTop,letterboxBottom})
+            {
+                if(!bar)continue;bool on=bars>0;if(bar.gameObject.activeSelf!=on)bar.gameObject.SetActive(on);
+                float sign=bar==letterboxTop?1:-1;bar.anchoredPosition=new Vector2(0,sign*letterboxHeight*(1-e));
+            }
+            if(hideDuringShot!=null)foreach(var group in hideDuringShot)if(group)group.alpha=1-e;
         }
         public bool TryShow(int cue,Vector3 destination,string title,string body)
         {
@@ -146,6 +191,9 @@ namespace Bulldozer.Player
             if(direction.sqrMagnitude<1)direction=Vector3.back;
             focus.transform.position=aim+direction.normalized*(cue==Refinery?5.5f:4.5f)+Vector3.up*(cue==Refinery?5.5f:1.8f);
             focus.transform.rotation=Quaternion.LookRotation(aim-focus.transform.position);
+            shotBlend=Mathf.Clamp(blendSeconds+Vector3.Distance(homePosition,focus.transform.position)*blendPerMetre,blendSeconds,maxBlendSeconds);
+            brain.DefaultBlend=new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut,shotBlend);
+            hintAim=aim;hintOffset=focus.transform.position-aim;began=Time.unscaledTime;UpdateHintPose();
             home.gameObject.SetActive(true);focus.gameObject.SetActive(false);
             home.Priority=10;focus.Priority=20;
 
@@ -178,11 +226,11 @@ namespace Bulldozer.Player
             // Ground settling can move the player slightly while the overview runs.
             follow.GetFollowPose(out homePosition,out homeRotation);
             home.transform.SetPositionAndRotation(homePosition,homeRotation);
-            float duration=ActiveCue==PlayerIntro?introReturnSeconds:blendSeconds;
+            float duration=ActiveCue==PlayerIntro?introReturnSeconds:Mathf.Max(blendSeconds,shotBlend);
             brain.DefaultBlend=new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut,duration);
             focus.Priority=0;returnAt=Time.unscaledTime+duration;
         }
-        void LateUpdate(){if((Playing||introPrepared)&&brain&&(!Playing||!ModalOpen))brain.ManualUpdate();}
+        void LateUpdate(){if((Playing||introPrepared)&&brain&&(!Playing||!ModalOpen))brain.ManualUpdate();UpdateLetterbox();}
         public void Finish()
         {
             if(!Playing&&!introPrepared)return;

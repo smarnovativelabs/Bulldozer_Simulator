@@ -9,6 +9,13 @@ namespace Bulldozer.Player.Persistence
         static readonly int[] rack={15,45,90,150,240,360,520,750,1050,1450,1950,2600,3400,4400,5600};
         static readonly int[] speed={20,75,180,360,650};
         public static int DamageCost(int level)=>pickaxe[Math.Min(Math.Max(level,0),pickaxe.Length-1)];
+        // Front-loaded pickaxe: the first upgrades double the damage, then +50%, then +1 per level.
+        // A 16 HP late-shift rock takes 16 -> 8 -> 4 -> 3 swings over the first three upgrades.
+        static readonly int[] damage={1,2,4,6,7,8,9,10,11,12,13};
+        public static int PickaxeDamage(int level)=>damage[Math.Min(Math.Max(level,0),damage.Length-1)];
+        // Truck orders only grow (never drop from 5 back to 2) and settle at 5 blocks.
+        static readonly int[] orders={2,2,3,3,3,4,4,4,5};
+        public static int OrderSize(int trucksCompleted)=>orders[Math.Min(Math.Max(trucksCompleted,0),orders.Length-1)];
         public static int CapacityCost(int level)=>rack[Math.Min(Math.Max(level,0),rack.Length-1)];
         public static int SpeedCost(int level)=>speed[Math.Min(Math.Max(level,0),speed.Length-1)];
         public static int Profile(int round)=>round==0?0:1+(round-1)%3;

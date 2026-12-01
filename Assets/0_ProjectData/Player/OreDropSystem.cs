@@ -90,6 +90,20 @@ namespace Bulldozer.Player
         {
             Impact(point,Vector3.up,broken,0);
         }
+        // Small ring of grit when a block lands on a surface (truck bed). Reuses the chip system: no new objects.
+        public void LandingPuff(Vector3 point,int resource)
+        {
+            if(!chips)return;
+            Color stone=Color.Lerp(new Color(.62f,.58f,.5f),MiningResources.Color(resource),.25f);
+            for(int i=0;i<7;i++)
+            {
+                float angle=i*Mathf.PI*2/7+Random.Range(-.3f,.3f);var flat=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));
+                var emit=new ParticleSystem.EmitParams();emit.position=point+flat*.12f+Vector3.up*.02f;
+                emit.velocity=flat*Random.Range(.7f,1.3f)+Vector3.up*Random.Range(.5f,1.1f);
+                emit.startColor=Color.Lerp(stone,Color.white,Random.Range(.1f,.3f));emit.startSize=Random.Range(.035f,.07f);
+                emit.startLifetime=Random.Range(.25f,.4f);emit.rotation3D=Random.insideUnitSphere*180;chips.Emit(emit,1);
+            }
+        }
         public void Impact(Vector3 point,Vector3 normal,bool broken,int resource)
         {
             normal=normal.sqrMagnitude>.001f?normal.normalized:Vector3.up;

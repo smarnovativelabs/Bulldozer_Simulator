@@ -17,7 +17,7 @@ using Bulldozer.Services;
     double started,at; bool network,realRefinery; Vector3 origin;
     MinerController player; MinerEquipment equipment; MinerMining mining; MiningProduction production;
     MineableRock[] rocks; ExcavationRounds rounds; QuarryWheelbarrow cart;
-    readonly string[] pages={"inventory","settings","pause","shop","privacy","upgrades"};
+    readonly string[] pages={"inventory","settings","pause","shop","upgrades","tasks"}; bool hudShot; int truckShot;
     [MenuItem("Bulldozer/Run Full Gameplay Review")] static void RunFromMenu(){ new FullGameplayReview().Execute(); }
     static FullGameplayReview(){ EditorApplication.delayCall += StartRequested; } static void StartRequested(){ if(!File.Exists("Library/FullGameplay.request"))return; File.Delete("Library/FullGameplay.request"); new FullGameplayReview().Execute(); } public void Execute()
     {
@@ -77,6 +77,7 @@ using Bulldozer.Services;
             else if(phase==4)
             {
                 // Use the same transactions as gameplay; do not fabricate currency/inventory.
+                if(truckShot==0&&production.PendingTruckLandings>0){truckShot=Time.frameCount;ScreenCapture.CaptureScreenshot("Builds/Android/Reviewed-20261124/TruckLoading.png");}
                 if(equipment.CargoCount>0){if(equipment.Snapshot.items.Any(i=>i<6))production.DepositRaw();else production.LoadTruck();}
                 else if(equipment.RefineryOutputCount>0)production.CollectOutput();
                 else if(equipment.Snapshot.groundDrops.Length>0&&!equipment.IsFull)
@@ -102,7 +103,17 @@ using Bulldozer.Services;
                 Check(ExcavationRules.Cleared(s,rocks.Select(r=>r.blockId).ToArray()),"all first-shift rocks mined, ore refined and deliveries settled");
                 Check(s.coins>0&&s.trucksCompleted>0&&s.wheelbarrowUnlocked,"cash paid and free wheelbarrow unlocked");
                 int cash=s.coins;Check(!rounds.TryComplete()&&equipment.Cash==cash,"completion reward cannot be duplicated");
-                ScreenCapture.CaptureScreenshot("Builds/Android/Reviewed-20261124/ExcavationComplete.png");
+                phase=14;at=Time.unscaledTime;
+            }
+            else if(phase==14)
+            {
+                if(!rounds.RewardCountFinished&&Time.unscaledTime-at<8)return;
+                Check(production.TruckLandings>0&&production.PendingTruckLandings==0,"truck blocks land on their bed slots ("+production.TruckLandings+" landings)");
+                Check(rounds.RewardCountFinished&&rounds.DisplayedCash==equipment.Cash&&rounds.DisplayedBonus==ExcavationRules.Bonus(0),"reward screen counts the bonus up to the saved cash");
+                ScreenCapture.CaptureScreenshot("Builds/Android/Reviewed-20261124/ExcavationComplete.png");phase=15;at=Time.unscaledTime;
+            }
+            else if(phase==15&&Time.unscaledTime-at>.6)
+            {
                 rounds.NextRound();phase=7;at=Time.time;
             }
             else if(phase==7)
@@ -123,9 +134,10 @@ using Bulldozer.Services;
             else if(phase==10&&Time.unscaledTime-at>.5)
             {
                 if(player.InputBlocked)return;
+                if(!hudShot){var bonus=UnityEngine.Object.FindFirstObjectByType<QuarryOptionalTasks>();Check(bonus&&bonus.FocusVisible&&bonus.FocusIndex>=0,"round 2 HUD shows exactly one bonus task");ScreenCapture.CaptureScreenshot("Builds/Android/Reviewed-20261124/UI-hud.png");hudShot=true;at=Time.unscaledTime;return;}
                 QuarryGameUI.Instance.Open(pages[uiIndex]);Check(QuarryGameUI.BlocksInput,"UI opens: "+pages[uiIndex]);phase=11;at=Time.unscaledTime;
             }
-            else if(phase==11&&Time.unscaledTime-at>.4)
+            else if(phase==11&&Time.unscaledTime-at>1.1)
             {ScreenCapture.CaptureScreenshot("Builds/Android/Reviewed-20261124/UI-"+pages[uiIndex]+".png");phase=13;at=Time.unscaledTime;}
             else if(phase==13&&Time.unscaledTime-at>.4){QuarryGameUI.Instance.Close();phase=12;at=Time.unscaledTime;}
             else if(phase==12&&Time.unscaledTime-at>.5)
@@ -135,6 +147,8 @@ using Bulldozer.Services;
                 var s=MiningSnapshot.Create(0,0);var ids=new[]{"review-rock"};
                 for(int i=0;i<4;i++){s.depletedBlocks=ids;Check(ExcavationRules.TryComplete(s,ids,out var completed),"progression completion transaction round "+i);Check(ExcavationRules.TryAdvance(completed,ids,out s),"progression advance transaction round "+i);}
                 Check(QuarryProgressionRules.AreaAvailable(s),"Copper Ridge becomes available after required completions");
+                Check(Enumerable.Range(0,30).All(t=>QuarryBalance.OrderSize(t+1)>=QuarryBalance.OrderSize(t))&&QuarryBalance.OrderSize(0)==2&&QuarryBalance.OrderSize(99)==5,"truck orders only grow, 2 up to 5");
+                Check(QuarryBalance.PickaxeDamage(0)==1&&QuarryBalance.PickaxeDamage(1)==2&&QuarryBalance.PickaxeDamage(2)==4&&QuarryBalance.PickaxeDamage(3)==6&&Enumerable.Range(0,12).All(l=>QuarryBalance.PickaxeDamage(l+1)>=QuarryBalance.PickaxeDamage(l)),"pickaxe damage front-loads the first upgrades");
                 File.AppendAllText(Report,"EDITOR ONLY max batches="+maxBatches+", max SetPass="+maxSetPass+". No device FPS claim.\nCOMPLETE\n");Finish();
             }
         }

@@ -23,6 +23,15 @@ namespace Bulldozer.Player.Persistence
             // A new excavation starts on foot. Both inventories are already empty.
             next.usingWheelbarrow=false;next.barrowPosition=UnityEngine.Vector3.zero;OptionalTaskRules.Reset(next);return true;
         }
+        // Every shift mixes in a few tough rocks so a pickaxe upgrade always has a visible use.
+        // Round 0 hardens some starter rocks (never the 2-HP tutorial ones); later rounds pick ~1 in 5.
+        public static bool Tough(int roundIndex,string id,int starterHealth)
+        {
+            if(string.IsNullOrEmpty(id))return false;
+            uint hash=2166136261;unchecked{foreach(char c in id)hash=(hash^c)*16777619;hash^=(uint)(roundIndex+7)*2246822519;hash^=hash>>13;}
+            return roundIndex==0?starterHealth>=6&&hash%2==0:hash%5==0;
+        }
+        public static int ToughHealth(int roundIndex)=>8+2*Math.Min(Math.Max(roundIndex,0),8);
         public static int Health(int original,int roundIndex,string id,bool easy)
         {
             if(roundIndex==0)return original;

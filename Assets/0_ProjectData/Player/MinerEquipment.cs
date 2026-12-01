@@ -37,7 +37,8 @@ namespace Bulldozer.Player
             var next=Snapshot;next.coins-=SpeedCost;next.speedLevel++;return Commit(next);
         }
         public int CapacityLevel=>progress?.Current.capacityLevel??0;
-        public int Damage=>1+DamageLevel;
+        public int Damage=>QuarryBalance.PickaxeDamage(DamageLevel);
+        public int NextDamage=>QuarryBalance.PickaxeDamage(DamageLevel+1);
         public int DamageCost=>QuarryBalance.DamageCost(DamageLevel);
         public int CapacityCost=>QuarryBalance.CapacityCost(CapacityLevel);
         public string SaveError=>progress?.Error;
