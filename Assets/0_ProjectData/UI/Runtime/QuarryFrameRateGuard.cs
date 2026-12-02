@@ -54,6 +54,7 @@ namespace Bulldozer.UI
             Strikes = LastWindowFps < LowFps ? Strikes + 1 : 0;
             if (Strikes < StrikesToFallBack) return;
             PlayerPrefs.SetInt(QuarryUIFeedback.PreferencePrefix + "AutoLowFps", 1); PlayerPrefs.Save();
+            Bulldozer.Services.QuarryFunnel.Send("fps_auto_30", (long)LastWindowFps);
             QuarryUIFeedback.ApplySettings();
             watching = false;
         }

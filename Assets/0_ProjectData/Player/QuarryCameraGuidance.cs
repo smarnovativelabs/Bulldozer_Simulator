@@ -234,6 +234,7 @@ namespace Bulldozer.Player
         public void Finish()
         {
             if(!Playing&&!introPrepared)return;
+            if(ActiveCue==PlayerIntro)Bulldozer.Services.QuarryFunnel.Once("01_intro_done");
             Playing=false;introPrepared=false;introPending=false;ActiveCue=0;
             if(brain)brain.enabled=false;
             if(home)home.gameObject.SetActive(false);if(focus)focus.gameObject.SetActive(false);

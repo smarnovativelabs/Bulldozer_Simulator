@@ -34,7 +34,7 @@ namespace Bulldozer.Player
         public bool TryUpgradeSpeed()
         {
             if(progress==null||SpeedLevel>=5||Cash<SpeedCost)return false;
-            var next=Snapshot;next.coins-=SpeedCost;next.speedLevel++;return Commit(next);
+            var next=Snapshot;next.coins-=SpeedCost;next.speedLevel++;if(!Commit(next))return false;Bulldozer.Services.QuarryFunnel.Send("upgrade_speed",SpeedLevel);Bulldozer.Services.QuarryFunnel.Once("09_first_upgrade");return true;
         }
         public int CapacityLevel=>progress?.Current.capacityLevel??0;
         public int Damage=>QuarryBalance.PickaxeDamage(DamageLevel);
@@ -143,7 +143,7 @@ namespace Bulldozer.Player
             if(!Commit(next))return false;
             if(drops)drops.Sync(next.groundDrops,Vector3.zero,false);
             Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Pickup,origin);
-            if(!UsingWheelbarrow&&cargoSlots[cargoCount-1])StartCoroutine(FlyToRack(cargoCount-1,origin));return true;
+            Bulldozer.Services.QuarryFunnel.Once("04_first_pickup");if(!UsingWheelbarrow&&cargoSlots[cargoCount-1])StartCoroutine(FlyToRack(cargoCount-1,origin));return true;
         }
         public bool TryCollect(Vector3 origin)=>TryCollect(0,origin,null);
         public bool TryCollect(int item,Vector3 origin,string blockId=null)
@@ -152,14 +152,14 @@ namespace Bulldozer.Player
             var next=Snapshot;next.items=next.items.Append(item).ToArray();
             if(!string.IsNullOrEmpty(blockId))next.depletedBlocks=next.depletedBlocks.Append(blockId).ToArray();
             if(!Commit(next))return false;
-            if(!UsingWheelbarrow&&cargoSlots[cargoCount-1])StartCoroutine(FlyToRack(cargoCount-1,origin));return true;
+            Bulldozer.Services.QuarryFunnel.Once("04_first_pickup");if(!UsingWheelbarrow&&cargoSlots[cargoCount-1])StartCoroutine(FlyToRack(cargoCount-1,origin));return true;
         }
         public bool TryUpgrade(bool capacity)
         {
             int level=capacity?CapacityLevel:DamageLevel,cost=capacity?CapacityCost:DamageCost;
             if(level>=(capacity?15:10)||Coins<cost)return false;
             var next=Snapshot;next.coins-=cost;if(capacity)next.capacityLevel++;else next.damageLevel++;
-            return Commit(next);
+            if(!Commit(next))return false;Bulldozer.Services.QuarryFunnel.Send(capacity?"upgrade_rack":"upgrade_pickaxe",capacity?CapacityLevel:DamageLevel);Bulldozer.Services.QuarryFunnel.Once("09_first_upgrade");return true;
         }
         public bool TryDeposit(int coinsPerItem,out int earned)
         {

@@ -17,6 +17,7 @@ using Bulldozer.Services;
     double started,at; bool network,realRefinery; Vector3 origin;
     MinerController player; MinerEquipment equipment; MinerMining mining; MiningProduction production;
     MineableRock[] rocks; ExcavationRounds rounds; QuarryWheelbarrow cart;
+    static readonly string[] FunnelSteps={"01_intro_done","02_first_hit","03_first_rock_broken","04_first_pickup","05_first_refine_drop","06_first_collect","07_first_load","08_first_delivery","09_first_upgrade","10_excavation_1_done","11_excavation_2_done","12_excavation_3_done","13_excavation_5_done","14_excavation_10_done","tough_rock_seen","cart_used","store_opened","reward_video_clicked"};
     readonly string[] pages={"inventory","settings","pause","shop","upgrades","tasks"}; bool hudShot; int truckShot;
     [MenuItem("Bulldozer/Run Full Gameplay Review")] static void RunFromMenu(){ new FullGameplayReview().Execute(); }
     static FullGameplayReview(){ EditorApplication.delayCall += StartRequested; } static void StartRequested(){ if(!File.Exists("Library/FullGameplay.request"))return; File.Delete("Library/FullGameplay.request"); new FullGameplayReview().Execute(); } public void Execute()
@@ -24,6 +25,7 @@ using Bulldozer.Services;
         if(EditorApplication.isPlayingOrWillChangePlaymode||EditorSceneManager.GetActiveScene().isDirty)throw new Exception("Clean edit mode required");
         oldSave=SessionState.GetString("Bulldozer.Mining.TestSavePath","");
         SessionState.SetString("Bulldozer.Mining.TestSavePath",Path.GetFullPath("Library/FullGameplay/"+Guid.NewGuid().ToString("N")+"/progress.json"));
+        QuarryFunnel.ClearForTests(FunnelSteps);
         File.WriteAllText(Report,"Scripted Editor review: real animation/contact and timed production, then gameplay APIs for full first excavation. Native network/ads isolated.\n");
         EditorSceneManager.OpenScene("Assets/0_ProjectData/0_Scenes/0_MainMenu.unity");
         started=EditorApplication.timeSinceStartup;EditorApplication.update+=Tick;EditorApplication.isPlaying=true;
@@ -108,6 +110,8 @@ using Bulldozer.Services;
             else if(phase==14)
             {
                 if(!rounds.RewardCountFinished&&Time.unscaledTime-at<8)return;
+                { var fired=string.Join(",",QuarryFunnel.Recent); string[] need={"funnel_02_first_hit","funnel_03_first_rock_broken","funnel_04_first_pickup","funnel_05_first_refine_drop","funnel_06_first_collect","funnel_07_first_load","funnel_08_first_delivery","funnel_10_excavation_1_done","excavation_complete=1"};
+                  Check(need.All(n=>fired.Contains(n)),"funnel events fire for the first excavation: "+string.Join(" ",need.Where(n=>!fired.Contains(n)))); int a=fired.IndexOf("funnel_02"),b=fired.IndexOf("funnel_08"),c=fired.IndexOf("funnel_10"); Check(a>=0&&a<b&&b<c,"funnel steps fire in play order"); }
                 Check(production.TruckLandings>0&&production.PendingTruckLandings==0,"truck blocks land on their bed slots ("+production.TruckLandings+" landings)");
                 Check(rounds.RewardCountFinished&&rounds.DisplayedCash==equipment.Cash&&rounds.DisplayedBonus==ExcavationRules.Bonus(0),"reward screen counts the bonus up to the saved cash");
                 ScreenCapture.CaptureScreenshot("Builds/Android/Reviewed-20261124/ExcavationComplete.png");phase=15;at=Time.unscaledTime;

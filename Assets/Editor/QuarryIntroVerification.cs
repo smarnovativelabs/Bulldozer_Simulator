@@ -95,7 +95,7 @@ internal static class QuarryIntroVerification
                 Check(player.IntroInputBlocked&&player.GuidanceInputBlocked,"controls locked during intro");
                 Check(!Bulldozer.UI.CommonUI.Instance.BlocksGameplayInput,"intro starts after loading cover releases");
                 Check(Camera.allCamerasCount==1,"one rendering camera");
-                Check(cue.introRevealSeconds==3f&&cue.introReturnSeconds==1.3f,"faster intro timing applied");
+                Check(Mathf.Approximately(cue.introRevealSeconds,3.2f)&&Mathf.Approximately(cue.introReturnSeconds,1.6f),"continuous cinematic intro timing applied (3.2s + 1.6s)");
                 ScreenCapture.CaptureScreenshot("Logs/QuarryIntro-Overview.png");
                 phase=1;phaseAt=EditorApplication.timeSinceStartup;
             }

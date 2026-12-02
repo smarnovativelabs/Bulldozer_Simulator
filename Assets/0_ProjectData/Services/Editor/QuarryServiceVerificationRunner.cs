@@ -32,7 +32,9 @@ namespace Bulldozer.Services.Editor
                 File.WriteAllText("Logs/QuarryServiceChecks.txt", report);
                 Debug.Log(report);
                 // EDM owns the generated Gradle entries; do not copy another game's Gradle files.
-                bool resolver = EditorApplication.ExecuteMenuItem("Assets/External Dependency Manager/Android Resolver/Force Resolve");
+                // The resolver runs asynchronously; entering Play mode for the smoke test interrupts it and leaves
+                // GeneratedLocalRepo half-copied (Firebase Analytics/Crashlytics AARs removed). Resolve only without smoke.
+                bool resolver = !smoke && EditorApplication.ExecuteMenuItem("Assets/External Dependency Manager/Android Resolver/Force Resolve");
                 File.AppendAllText("Logs/QuarryServiceChecks.txt", "\nAndroid resolver command dispatched: " + resolver);
                 if (smoke)
                 {

@@ -62,11 +62,12 @@ namespace Bulldozer.Player
             Health=Mathf.Max(0,Health-collector.Damage);flash=.24f;
             if(!Depleted)impactTween?.Restart();
             // First tough rock each shift explains why it takes longer.
-            if(Tough&&!Depleted&&Health>collector.Damage*2&&toughHintRound!=collector.Snapshot.roundIndex){toughHintRound=collector.Snapshot.roundIndex;Bulldozer.UI.QuarryGameUI.Instance?.Notify("TOUGH ROCK! UPGRADE YOUR PICKAXE");}
+            if(Tough&&!Depleted&&Health>collector.Damage*2&&toughHintRound!=collector.Snapshot.roundIndex){toughHintRound=collector.Snapshot.roundIndex;Bulldozer.Services.QuarryFunnel.Once("tough_rock_seen",collector.Snapshot.roundIndex);Bulldozer.UI.QuarryGameUI.Instance?.Notify("TOUGH ROCK! UPGRADE YOUR PICKAXE");}
             RefreshCracks();
             Vector3 normal=collector.transform.position-HitCollider.bounds.center;normal.y=.15f;normal.Normalize();
             if(collector.drops)collector.drops.Impact(point,normal,Depleted,resourceType);
             if(Depleted&&collector.drops&&collector.drops.fracture)collector.drops.fracture.Burst(HitCollider.bounds,normal);
+            Bulldozer.Services.QuarryFunnel.Once("02_first_hit");if(Depleted)Bulldozer.Services.QuarryFunnel.Once("03_first_rock_broken");
             if(Depleted){impactTween?.Rewind();Hide();}return true;
         }
         void RefreshCracks()

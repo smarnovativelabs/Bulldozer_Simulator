@@ -109,7 +109,7 @@ namespace Bulldozer.Player
             if(i<0||s.refineryInput.Length>=100)return false;
             bool empty=s.refineryInput.Length==0;int id=s.items[i];s.refineryInput=s.refineryInput.Append(id).ToArray();s.items=s.items.Where((_,n)=>n!=i).ToArray();
             s.firstRefineryDeposit=true; // Same durable transaction: a failed deposit cannot unlock mining.
-            if(!equipment.Commit(s))return false;
+            if(!equipment.Commit(s))return false;Bulldozer.Services.QuarryFunnel.Once("05_first_refine_drop");
             if(empty)inputReady=Time.time+StartDelay;
             if(effects)effects.Fly(id,equipment.cargoRoot.position,inputStack.position);
             Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Place,inputStack.position);Status("Stone placed on refinery input");return true;
@@ -132,7 +132,7 @@ namespace Bulldozer.Player
             var s=equipment.Snapshot;if(equipment.IsFull||s.refineryOutput.Length==0)return false;
             int id=s.refineryOutput[0];s.items=s.items.Append(id).ToArray();s.refineryOutput=s.refineryOutput.Skip(1).ToArray();
             if(!equipment.Commit(s))return false;if(effects)effects.Fly(id,effects.tray.position,equipment.cargoRoot.position,equipment.cargoRoot);
-            Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Pickup,outputStack.position);Status("Finished stone collected - take it to LOADING");return true;
+            Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Pickup,outputStack.position);Bulldozer.Services.QuarryFunnel.Once("06_first_collect");Status("Finished stone collected - take it to LOADING");return true;
         }
         // The ground buffer accepts goods even when both vehicles are travelling.
         public bool LoadTruck()
@@ -142,7 +142,7 @@ namespace Bulldozer.Player
             bool empty=s.loadingQueue.Length==0;int id=s.items[i];s.loadingQueue=s.loadingQueue.Append(id).ToArray();s.items=s.items.Where((_,n)=>n!=i).ToArray();
             if(!equipment.Commit(s))return false;if(empty)loadingReady=Time.time+StartDelay;
             if(effects)effects.Fly(id,equipment.cargoRoot.position,loadingStack.position);
-            Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Place,loadingStack.position);Status("Stone placed on loading pad");return true;
+            Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Place,loadingStack.position);Bulldozer.Services.QuarryFunnel.Once("07_first_load");Status("Stone placed on loading pad");return true;
         }
         public bool TransferToTruck()
         {
@@ -172,6 +172,7 @@ namespace Bulldozer.Player
             if(complete)
             {
                 departingItems[activeTruck]=loaded;truck.loadedCount=loaded.Length;truck.orderCapacity=capacity;truck.Dispatch();Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Delivery,truck.transform.position);
+                Bulldozer.Services.QuarryFunnel.Once("08_first_delivery",payment);Bulldozer.Services.QuarryFunnel.Send("truck_delivered",payment);
                 Status("Delivery +$"+payment+(bonus?" | 3-delivery bonus +$30!":""));
                 // Orders only grow; say so when the next truck wants more blocks.
                 if(TruckCapacity>capacity)Bulldozer.UI.QuarryGameUI.Instance?.Notify("BIGGER ORDERS - TRUCKS NOW TAKE "+TruckCapacity);
@@ -212,6 +213,7 @@ namespace Bulldozer.Player
             QuarryProgressionRules.Delivered(s,loaded);
             if(!equipment.Commit(s))return false;
             departingItems[activeTruck]=loaded;truck.loadedCount=loaded.Length;truck.orderCapacity=capacity;truck.Dispatch();Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Delivery,truck.transform.position);
+            Bulldozer.Services.QuarryFunnel.Once("08_first_delivery",payment);Bulldozer.Services.QuarryFunnel.Send("truck_delivered",payment);
             Status("Final delivery +$"+payment+(bonus?" | 3-delivery bonus +$30!":""));
             if(rewardFeedback)rewardFeedback.PlayReward(truck.cargo.position,payment);
             if(Truck(1-activeTruck))activeTruck=1-activeTruck;

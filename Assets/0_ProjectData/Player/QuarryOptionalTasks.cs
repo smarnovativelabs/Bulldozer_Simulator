@@ -51,7 +51,7 @@ namespace Bulldozer.Player
             int earned=0;
             for(int i=0;i<3;i++)if((s.taskClaimedMask&(1<<i))!=0&&(previousMask&(1<<i))==0)earned+=OptionalTaskRules.Reward(s.roundIndex,i);
             if(s.contractClaimed&&!previousContract)earned+=QuarryProgressionRules.Reward(s);
-            if(earned>0){lastReward=earned;celebrateUntil=Time.unscaledTime+2;rewardPulse?.Restart();Bulldozer.UI.QuarryAudio.PlayUI(Bulldozer.UI.QuarryAudio.UiCue.Cash);Fly("+$"+earned);}
+            if(earned>0){lastReward=earned;celebrateUntil=Time.unscaledTime+2;rewardPulse?.Restart();Bulldozer.UI.QuarryAudio.PlayUI(Bulldozer.UI.QuarryAudio.UiCue.Cash);Fly("+$"+earned);Bulldozer.Services.QuarryFunnel.Send("task_bonus_paid",earned);}
             previousMask=s.taskClaimedMask;previousContract=s.contractClaimed;
             bool complete=s.taskClaimedMask==7;
             // Full list for the tasks sheet. Hidden pages skip the string work.

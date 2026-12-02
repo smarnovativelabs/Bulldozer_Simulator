@@ -85,6 +85,7 @@ namespace Bulldozer.Player
         // Celebration only: the completion bonus was committed by TryComplete before this runs.
         void Present(MiningSnapshot s)
         {
+            Bulldozer.Services.QuarryFunnel.ExcavationComplete((long)s.roundIndex+1);
             int bonus=ExcavationRules.Bonus(s.roundIndex),cash=s.coins,startCash=Mathf.Max(0,cash-bonus);
             string round=((long)s.roundIndex+1).ToString();
             bool rich=rewardText&&cashText;

@@ -1,0 +1,31 @@
+First-time intro verification (isolated editor save)
+PASS: checking connection does not show offline panel
+Connectivity stubbed for camera-only checks; native services are outside this test.
+PASS: first failed probe pair retries without offline flash
+PASS: fresh save plays quarry intro
+PASS: controls locked during intro
+PASS: intro starts after loading cover releases
+PASS: one rendering camera
+PASS: continuous cinematic intro timing applied (3.2s + 1.6s)
+PASS: temporary pause holds intro camera
+PASS: intro releases controls
+PASS: handoff matches follow camera without snap
+PASS: intro seen flag saved
+PASS: reload does not replay intro
+PASS: prepare isolated save for skip test
+PASS: skip requested during active reveal
+Skip blend elapsed (game clock): 1.61085510253906 seconds
+PASS: skip uses smooth return blend
+PASS: skip releases controls
+PASS: player grounded before opening store
+PASS: fixed-angle camera enabled
+PASS: store opens and blocks controls
+PASS: paused store preserves grounded state
+PASS: look input cannot rotate fixed camera
+PASS: store close releases controls after input guard
+PASS: store back does not jump or enter airborne physics
+PASS: confirmed offline state shows panel and pauses gameplay
+PASS: connection recovery releases gate
+PASS: repeated endpoint failures show retry panel with adapter connected
+PASS: successful retry hides panel and resumes gameplay
+COMPLETE

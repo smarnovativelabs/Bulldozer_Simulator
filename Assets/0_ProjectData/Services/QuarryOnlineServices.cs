@@ -150,6 +150,7 @@ namespace Bulldozer.Services
         public bool WatchReward()
         {
             if (!RewardReady || !(Bulldozer.UI.QuarryGameUI.Instance && Bulldozer.UI.QuarryGameUI.Instance.equipment)) return false;
+            QuarryFunnel.Send("reward_video_click", settings.rewardedCashAmount); QuarryFunnel.Once("reward_video_clicked");
             rewardToken = "ad:" + Guid.NewGuid().ToString("N"); rewardCash = settings.rewardedCashAmount; rewardGranted = false;
             adShowing = true; rewardCloseAt = double.PositiveInfinity; adDeadline = Time.realtimeSinceStartupAsDouble + 180;
             Status = "Watching reward video";

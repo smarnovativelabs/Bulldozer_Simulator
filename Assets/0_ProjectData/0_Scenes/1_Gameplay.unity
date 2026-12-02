@@ -3856,7 +3856,7 @@ MonoBehaviour:
   - {fileID: 1085781086, guid: 4cab7f92c2a43ce45b5d2d37b6f4513c, type: 3}
   - {fileID: -808861523, guid: 4cab7f92c2a43ce45b5d2d37b6f4513c, type: 3}
   - {fileID: -1092285256, guid: 4cab7f92c2a43ce45b5d2d37b6f4513c, type: 3}
-  expandedHeight: 112
+  expandedHeight: 126
   collapsedHeight: 80
   headingInset: 16
 --- !u!4 &65412766
@@ -5928,7 +5928,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 30.000061, w: 0}
+  m_margin: {x: 0, y: 0, z: 30, w: 0}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
@@ -5958,8 +5958,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 106, y: -16}
-  m_SizeDelta: {x: -124, y: 36}
+  m_AnchoredPosition: {x: 128, y: -16}
+  m_SizeDelta: {x: -146, y: 36}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &102685061
 GameObject:
@@ -26974,6 +26974,7 @@ MonoBehaviour:
   tasksPage: {fileID: 1575382407}
   upgradeBadge: {fileID: 403291795}
   cashPunch: {fileID: 1715512483}
+  adIcon: {fileID: 234226170, guid: 136f63006d2c0f241b34b89ff1dab6af, type: 3}
   modalTitle: {fileID: 748804418}
   cash: {fileID: 381360043}
   inventorySummary: {fileID: 1770254948}
@@ -39685,7 +39686,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 8.000015, y: 2.6000605, z: 8.000046, w: 2.5998774}
+  m_margin: {x: 8.000015, y: 2.60003, z: 8.000046, w: 2.5999079}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
@@ -39999,7 +40000,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: 0, y: -368}
+  m_AnchoredPosition: {x: 0, y: -380}
   m_SizeDelta: {x: 440, y: 40}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!1 &649907489
@@ -45092,7 +45093,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 62, y: 0}
+  m_AnchoredPosition: {x: 58, y: 0}
   m_SizeDelta: {x: 64, y: 64}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &764345764
@@ -50087,7 +50088,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: One-time purchase. Removes automatic ads between excavation rounds.
+  m_text: One-time purchase. Removes the automatic ads that play during your shifts.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 2cce51e19f6d7af4d8ba1eb632095b68, type: 2}
   m_sharedMaterial: {fileID: 4835275657682608208, guid: 2cce51e19f6d7af4d8ba1eb632095b68, type: 2}
@@ -81950,7 +81951,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 30.000061, w: 7.5998774}
+  m_margin: {x: 0, y: 0, z: 30, w: 1.5999079}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
@@ -81980,8 +81981,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 106, y: -54}
-  m_SizeDelta: {x: -124, y: 50}
+  m_AnchoredPosition: {x: 128, y: -54}
+  m_SizeDelta: {x: -146, y: 58}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &1465935752
 GameObject:
@@ -96158,7 +96159,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 20, y: -110}
-  m_SizeDelta: {x: 540, y: 112}
+  m_SizeDelta: {x: 540, y: 126}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &1787668761
 GameObject:
@@ -98321,7 +98322,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 23.294117, y: 6.953002, z: 23.294117, w: 6.9529715}
+  m_margin: {x: 23.294117, y: 6.953002, z: 23.294117, w: 6.952941}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
@@ -103439,7 +103440,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: 0, y: -300}
+  m_AnchoredPosition: {x: 0, y: -312}
   m_SizeDelta: {x: 460, y: 60}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!1 &1855076183

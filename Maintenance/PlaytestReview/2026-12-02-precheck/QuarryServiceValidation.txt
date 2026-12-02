@@ -1,0 +1,1 @@
+Android account fields verified. Store catalog, consent dashboard and device delivery still require device testing.

@@ -1,0 +1,4 @@
+21 service checks passed (Editor; no real purchases or ad requests).
+Reward cash: 50; interstitial seconds: 90; warning: 5
+Active scene: Assets/0_ProjectData/0_Scenes/0_MainMenu.unity
+Android resolver command dispatched: False

@@ -47,6 +47,76 @@ namespace Bulldozer.Services
             rewardButton = MakeButton(rewardRoot.transform, "WATCH VIDEO", Vector2.zero, new Vector2(380,62), () => { QuarryOnlineServices.Instance?.WatchReward(); });
             rewardText = rewardButton.GetComponentInChildren<Text>();
             gate.SetActive(false); purchaseRoot.SetActive(false); countdownRoot.SetActive(false); rewardRoot.SetActive(false);
+            art = Resources.Load<QuarryOverlayArt>("QuarryOverlayArt");
+            if (art && art.boldFont) { StyleGate(); StylePurchase(); }
+        }
+        // ---------- Game-styled service panels (fall back to the legacy placeholders without art) ----------
+        QuarryOverlayArt art;
+        RectTransform gateCard, gateSpinner;
+        TMPro.TMP_Text purchaseLabel;
+        bool gateWasShown;
+        public bool GateStyled => gateCard;
+        void StyleGate()
+        {
+            gate.GetComponent<Image>().color = new Color(.02f, .03f, .035f, .94f);
+            gateText.gameObject.SetActive(false);
+            gateCard = Box("Card", gate.transform, Vector2.zero, new Vector2(560, 450), art.panel, art.panelMultiplier, Color.white);
+            Box("Icon", gateCard, new Vector2(0, 142), new Vector2(92, 86), art.warning, 0, new Color(1, .74f, .24f));
+            Tmp(gateCard, "Title", new Vector2(0, 62), new Vector2(480, 56), art.boldFont, 36, Color.white).text = "NO INTERNET CONNECTION";
+            Tmp(gateCard, "Body", new Vector2(0, -12), new Vector2(470, 90), art.bodyFont ? art.bodyFont : art.boldFont, 22, new Color(.8f, .85f, .88f)).text =
+                "Connect to Wi-Fi or mobile data to keep playing.\nThe game reconnects by itself, or tap Retry.";
+            var retry = gate.transform.Find("Retry Internet") as RectTransform;
+            if (retry) { retry.SetParent(gateCard, false); retry.anchoredPosition = new Vector2(0, -118); retry.sizeDelta = new Vector2(300, 78); StyleButton(retry.GetComponent<Button>(), "RETRY"); }
+            gateSpinner = Box("Spinner", gateCard, new Vector2(-132, -186), new Vector2(28, 28), art.spinner, 0, new Color(.75f, .8f, .83f));
+            var status = Tmp(gateCard, "Status", new Vector2(28, -186), new Vector2(250, 32), art.bodyFont ? art.bodyFont : art.boldFont, 18, new Color(.62f, .68f, .72f));
+            status.alignment = TMPro.TextAlignmentOptions.MidlineLeft; status.text = "Checking automatically...";
+        }
+        void StylePurchase()
+        {
+            var rect = (RectTransform)purchaseRoot.transform; rect.sizeDelta = new Vector2(600, 300);
+            var image = purchaseRoot.GetComponent<Image>(); Sliced(image, art.panel, art.panelMultiplier);
+            purchaseText.gameObject.SetActive(false);
+            purchaseLabel = Tmp(rect, "Status TMP", new Vector2(0, 46), new Vector2(520, 130), art.bodyFont ? art.bodyFont : art.boldFont, 24, Color.white);
+            var dismiss = (RectTransform)dismissButton.transform; dismiss.anchoredPosition = new Vector2(0, -86); dismiss.sizeDelta = new Vector2(340, 74);
+            StyleButton(dismissButton, "CONTINUE PLAYING");
+        }
+        void StyleButton(Button button, string label)
+        {
+            if (!button) return;
+            Sliced(button.GetComponent<Image>(), art.button, art.buttonMultiplier);
+            var legacy = button.GetComponentInChildren<Text>(true); if (legacy) legacy.gameObject.SetActive(false);
+            var text = Tmp((RectTransform)button.transform, "Label TMP", Vector2.zero, Vector2.zero, art.boldFont, 26, new Color(.17f, .1f, .02f));
+            var r = text.rectTransform; r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; // The amber face sits slightly above the sprite centre (thicker bottom rim): lift the label onto it.
+            r.offsetMin = new Vector2(24, 14); r.offsetMax = new Vector2(-24, -4); text.text = label;
+        }
+        static void Sliced(Image image, Sprite sprite, float multiplier)
+        {
+            if (!image || !sprite) return;
+            image.sprite = sprite; image.type = Image.Type.Sliced; image.pixelsPerUnitMultiplier = multiplier; image.color = Color.white;
+        }
+        static RectTransform Box(string name, Transform parent, Vector2 position, Vector2 size, Sprite sprite, float multiplier, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image)); go.transform.SetParent(parent, false);
+            var r = (RectTransform)go.transform; r.anchoredPosition = position; r.sizeDelta = size;
+            var image = go.GetComponent<Image>(); image.sprite = sprite; image.color = color; image.raycastTarget = false;
+            if (multiplier > 0 && sprite) { image.type = Image.Type.Sliced; image.pixelsPerUnitMultiplier = multiplier; } else image.preserveAspect = true;
+            return r;
+        }
+        static TMPro.TMP_Text Tmp(RectTransform parent, string name, Vector2 position, Vector2 size, TMPro.TMP_FontAsset font, float fontSize, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(TMPro.TextMeshProUGUI)); go.transform.SetParent(parent, false);
+            var r = (RectTransform)go.transform; r.anchoredPosition = position; r.sizeDelta = size;
+            var t = go.GetComponent<TMPro.TextMeshProUGUI>(); t.font = font; t.fontSharedMaterial = font.material; t.fontSize = fontSize; t.color = color;
+            t.alignment = TMPro.TextAlignmentOptions.Center; t.raycastTarget = false; t.enableAutoSizing = true; t.fontSizeMin = 13; t.fontSizeMax = fontSize; return t;
+        }
+        // Per-frame bits that must run even while the gate pauses gameplay (time scale 0).
+        void AnimateGate()
+        {
+            if (!gateCard) return;
+            bool shown = gate.activeSelf;
+            if (shown && !gateWasShown) { gateCard.DOKill(); gateCard.localScale = Vector3.one * .9f; gateCard.DOScale(1, .3f).SetEase(Ease.OutBack).SetUpdate(true).SetLink(gate); }
+            gateWasShown = shown;
+            if (shown && gateSpinner) gateSpinner.Rotate(0, 0, -240 * Time.unscaledDeltaTime);
         }
         GameObject Panel(Transform parent, string name, Vector2 position, Vector2 size, bool fill)
         {
@@ -70,6 +140,7 @@ namespace Bulldozer.Services
         }
         void Update()
         {
+            AnimateGate();
             if (!gate || Time.unscaledTime < nextRefresh) return; nextRefresh=Time.unscaledTime+.1f;
             bool blocked=ConnectionBlocked;
             if (blocked) { if (!heldClock) { savedTimeScale=Time.timeScale; heldClock=true; } Time.timeScale=0; }
@@ -87,7 +158,7 @@ namespace Bulldozer.Services
             bool purchasing=store&&store.CheckoutPending;
             if(!purchasing){purchaseDismissed=false;purchaseStarted=Time.unscaledTime;}
             purchaseRoot.SetActive(purchasing&&!purchaseDismissed&&!blocked);
-            if(purchaseRoot.activeSelf){bool slow=Time.unscaledTime-purchaseStarted>=30;purchaseText.text=slow?"Purchase is pending. You can continue playing; delivery will recover automatically.":"Contacting store...";dismissButton.gameObject.SetActive(slow);}
+            if(purchaseRoot.activeSelf){bool slow=Time.unscaledTime-purchaseStarted>=30;purchaseText.text=slow?"Purchase is pending. You can continue playing; delivery will recover automatically.":"Contacting store...";if(purchaseLabel&&purchaseLabel.text!=purchaseText.text)purchaseLabel.text=purchaseText.text;dismissButton.gameObject.SetActive(slow);}
         }
         // Reuses the game font and amber button art once the gameplay UI exists; the legacy label stays as fallback.
         void StyleReward(Bulldozer.UI.QuarryGameUI ui)
@@ -102,7 +173,7 @@ namespace Bulldozer.Services
         }
         // Ad warning in the game's own style: amber strip under the objective stack, "AD BREAK IN" plus a big
         // number that pops and ticks each second. Falls back to the legacy label before gameplay UI exists.
-        TMPro.TMP_Text countdownLabel,countdownNumber;int countdownShown=-1;
+        TMPro.TMP_Text countdownLabel;int countdownShown=-1;
         public int CountdownShown=>countdownRoot&&countdownRoot.activeSelf?countdownShown:-1;
         void UpdateCountdown(bool show,int seconds,Bulldozer.UI.QuarryGameUI ui)
         {
@@ -115,22 +186,33 @@ namespace Bulldozer.Services
                 rect.DOScale(1,.35f).SetEase(DG.Tweening.Ease.OutBack,2.5f).SetUpdate(true).SetLink(countdownRoot);
             }
             if(seconds==countdownShown)return;countdownShown=seconds;
-            if(!countdownNumber){countdownText.text="Displaying ad in "+seconds+" seconds";return;}
-            countdownNumber.text=seconds.ToString();
-            var number=countdownNumber.rectTransform;number.DOKill(true);number.localScale=Vector3.one;
-            number.DOPunchScale(Vector3.one*.45f,.35f,6,.5f).SetUpdate(true).SetLink(countdownRoot);
+            if(!countdownLabel){countdownText.text="Displaying ad in "+seconds+" seconds";return;}
+            // One centred line, so the words and the number always sit together in the middle of their area.
+            countdownLabel.text="AD BREAK IN  <size=150%>"+seconds+"</size>";
+            var label=countdownLabel.rectTransform;label.DOKill(true);label.localScale=Vector3.one;
+            label.DOPunchScale(Vector3.one*.12f,.3f,6,.5f).SetUpdate(true).SetLink(countdownRoot);
+            if(countdownIcon){var icon=countdownIcon.rectTransform;icon.DOKill(true);icon.localScale=Vector3.one;icon.DOPunchScale(Vector3.one*.3f,.3f,6,.5f).SetUpdate(true).SetLink(countdownRoot);}
             Bulldozer.UI.QuarryAudio.PlayUI(Bulldozer.UI.QuarryAudio.UiCue.Tick,1+(5-Mathf.Clamp(seconds,1,5))*.12f);
         }
+        Image countdownIcon;
         void StyleCountdown(Bulldozer.UI.QuarryGameUI ui)
         {
-            if(countdownNumber||!ui||!ui.cash||!ui.notification)return;
+            if(countdownLabel||!ui||!ui.cash||!ui.notification)return;
             var rect=(RectTransform)countdownRoot.transform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,1);rect.pivot=new Vector2(.5f,1);
-            rect.anchoredPosition=new Vector2(0,-386);rect.sizeDelta=new Vector2(360,76);
+            rect.anchoredPosition=new Vector2(0,-396);rect.sizeDelta=new Vector2(360,76);
             var image=countdownRoot.GetComponent<Image>();var art=ui.notification.GetComponent<Image>();
             if(art&&art.sprite){image.sprite=art.sprite;image.type=Image.Type.Sliced;image.pixelsPerUnitMultiplier=art.pixelsPerUnitMultiplier;image.color=Color.white;}
             countdownText.gameObject.SetActive(false);
-            countdownLabel=Tmp("Label",ui,new Vector2(.08f,0),new Vector2(.72f,1),26,TMPro.TextAlignmentOptions.MidlineRight);countdownLabel.text="AD BREAK IN";
-            countdownNumber=Tmp("Number",ui,new Vector2(.72f,0),new Vector2(.92f,1),46,TMPro.TextAlignmentOptions.Center);
+            Vector2 textMin=new Vector2(.1f,0);
+            if(ui.adIcon)
+            {
+                // Play/video icon on the left marks this as an ad; the text centres in the space to its right.
+                var go=new GameObject("Ad Icon",typeof(RectTransform),typeof(Image));go.transform.SetParent(countdownRoot.transform,false);
+                var r=(RectTransform)go.transform;r.anchorMin=r.anchorMax=new Vector2(0,.5f);r.pivot=new Vector2(.5f,.5f);r.anchoredPosition=new Vector2(58,0);r.sizeDelta=new Vector2(38,42);
+                countdownIcon=go.GetComponent<Image>();countdownIcon.sprite=ui.adIcon;countdownIcon.preserveAspect=true;countdownIcon.color=new Color(.17f,.1f,.02f);countdownIcon.raycastTarget=false;
+                textMin=new Vector2(.24f,0);
+            }
+            countdownLabel=Tmp("Label",ui,textMin,new Vector2(.9f,1),30,TMPro.TextAlignmentOptions.Center);
         }
         TMPro.TMP_Text Tmp(string name,Bulldozer.UI.QuarryGameUI ui,Vector2 min,Vector2 max,float size,TMPro.TextAlignmentOptions alignment)
         {

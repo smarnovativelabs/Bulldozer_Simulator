@@ -1,0 +1,6 @@
+PASS: services start automatically
+PASS: adapter loss pauses gameplay and shows gate
+PASS: verified internet automatically releases gate
+Store ready: True; Store ready
+consent editor | MAX ready | reward ready
+Isolated Editor save used; no production transactions.

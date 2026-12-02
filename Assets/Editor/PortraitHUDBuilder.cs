@@ -76,21 +76,21 @@ public static class PortraitHUDBuilder
         // Foreman objective card: left aligned, 540 wide, goal icon on a steel disc.
         dialog.SetParent(hud,false);
         dialog.anchorMin=dialog.anchorMax=new Vector2(0,1);dialog.pivot=new Vector2(0,1);
-        dialog.sizeDelta=new Vector2(540,112);dialog.anchoredPosition=new Vector2(Margin,-110);
+        dialog.sizeDelta=new Vector2(540,126);dialog.anchoredPosition=new Vector2(Margin,-110);
         var dialogImage=dialog.GetComponent<Image>();if(dialogImage)Sliced(dialogImage,gameplay["Header"],1.6f);
         var accent=dialog.Find("Accent");if(accent)accent.gameObject.SetActive(false);
-        var disc=Child(dialog,"Goal Disc");Anchor(disc,new Vector2(0,.5f),new Vector2(.5f,.5f),new Vector2(62,0),new Vector2(64,64));disc.SetSiblingIndex(1);
+        var disc=Child(dialog,"Goal Disc");Anchor(disc,new Vector2(0,.5f),new Vector2(.5f,.5f),new Vector2(58,0),new Vector2(64,64));disc.SetSiblingIndex(1);
         var discImage=Get<Image>(disc);discImage.sprite=gameplay["JoystickThumb"];discImage.type=Image.Type.Simple;discImage.preserveAspect=true;discImage.color=Color.white;discImage.raycastTarget=false;
         var icon=Get<Image>(Child(disc,"Goal Icon"));Anchor(icon.rectTransform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(44,44));
         icon.sprite=gameplay["Pickaxe"];icon.preserveAspect=true;icon.raycastTarget=false;icon.color=Color.white;
         var heading=guidance.heading;var headingRect=heading.rectTransform;
         headingRect.anchorMin=new Vector2(0,1);headingRect.anchorMax=new Vector2(1,1);headingRect.pivot=new Vector2(0,1);
-        headingRect.offsetMin=new Vector2(106,-52);headingRect.offsetMax=new Vector2(-18,-16);heading.enableAutoSizing=true;heading.fontSizeMin=15;heading.fontSizeMax=24;
+        headingRect.offsetMin=new Vector2(128,-52);headingRect.offsetMax=new Vector2(-18,-16);heading.enableAutoSizing=true;heading.fontSizeMin=15;heading.fontSizeMax=24;
         var body=guidance.message.rectTransform;
         body.anchorMin=new Vector2(0,1);body.anchorMax=new Vector2(1,1);body.pivot=new Vector2(0,1);
-        body.offsetMin=new Vector2(106,-104);body.offsetMax=new Vector2(-18,-54);guidance.message.fontSize=17;guidance.message.enableAutoSizing=true;guidance.message.fontSizeMin=13;guidance.message.fontSizeMax=17;
+        body.offsetMin=new Vector2(128,-112);body.offsetMax=new Vector2(-18,-54);guidance.message.fontSize=17;guidance.message.enableAutoSizing=true;guidance.message.fontSizeMin=13;guidance.message.fontSizeMax=17;
         var guideSo=new SerializedObject(guidance);
-        guideSo.FindProperty("goalIcon").objectReferenceValue=icon;guideSo.FindProperty("expandedHeight").floatValue=112;guideSo.FindProperty("collapsedHeight").floatValue=80;guideSo.FindProperty("headingInset").floatValue=16;
+        guideSo.FindProperty("goalIcon").objectReferenceValue=icon;guideSo.FindProperty("expandedHeight").floatValue=126;guideSo.FindProperty("collapsedHeight").floatValue=80;guideSo.FindProperty("headingInset").floatValue=16;
         // Goal order: Mine, PickUp, Refine, Collect, Load, Upgrade, Finished, Return.
         SetArray(guideSo.FindProperty("goalSprites"),gameplay["Pickaxe"],gameplay["Basket"],gameplay["Rock"],gameplay["Ingot"],gameplay["Cart"],gameplay["Upgrade"],gameplay["Check"],gameplay["Home"]);
         guideSo.ApplyModifiedProperties();
@@ -126,11 +126,11 @@ public static class PortraitHUDBuilder
 
         // Toasts drop in under the objective stack, on the amber strip.
         var notification=ui.notification.transform as RectTransform;
-        Anchor(notification,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-300),new Vector2(460,60));
+        Anchor(notification,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-312),new Vector2(460,60));
         var noteImage=notification.GetComponent<Image>();if(noteImage)Sliced(noteImage,gameplay["StripAmber"],2.4f);
         if(ui.notificationText){ui.notificationText.color=new Color(.17f,.1f,.02f);ui.notificationText.font=bold;ui.notificationText.fontSharedMaterial=bold.material;ui.notificationText.enableAutoSizing=true;ui.notificationText.fontSizeMin=12;ui.notificationText.fontSizeMax=22;ui.notificationText.overflowMode=TextOverflowModes.Ellipsis;ui.notificationText.rectTransform.sizeDelta=new Vector2(420,48);}
         var successToast=guidance.completionLabel?guidance.completionLabel.rectTransform:null;
-        if(successToast)Anchor(successToast,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-368),new Vector2(440,40));
+        if(successToast)Anchor(successToast,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-380),new Vector2(440,40));
 
         // ---------- Bottom: bag + upgrades above the cart action ----------
         var action=(RectTransform)safe.Find("Wheelbarrow Action");
@@ -150,7 +150,7 @@ public static class PortraitHUDBuilder
 
         // Rewired references for the new chip, card, bonus row and cash punch.
         var roundsChip=new SerializedObject(rounds);roundsChip.FindProperty("roundCount").objectReferenceValue=roundCount;roundsChip.FindProperty("roundChip").objectReferenceValue=progress;roundsChip.ApplyModifiedProperties();
-        var uiPunch=new SerializedObject(ui);uiPunch.FindProperty("cashPunch").objectReferenceValue=cashHeader;uiPunch.ApplyModifiedProperties();
+        var uiPunch=new SerializedObject(ui);uiPunch.FindProperty("cashPunch").objectReferenceValue=cashHeader;uiPunch.FindProperty("adIcon").objectReferenceValue=panels["Play"];uiPunch.ApplyModifiedProperties();
         var tasksFly=new SerializedObject(tasks);tasksFly.FindProperty("focusReward").objectReferenceValue=reward;tasksFly.FindProperty("flyLabel").objectReferenceValue=flyLabel;tasksFly.FindProperty("flyTarget").objectReferenceValue=cashHeader;tasksFly.ApplyModifiedProperties();
 
         // ---------- Tasks sheet page (the full list) ----------
@@ -221,6 +221,20 @@ public static class PortraitHUDBuilder
             Get<QuarryButtonJuice>(button.transform);
         }
         foreach(var button in panel.GetComponentsInChildren<Button>(true))foreach(var label in button.GetComponentsInChildren<TMP_Text>(true)){if(!label.enableAutoSizing){label.fontSizeMax=label.fontSize;label.fontSizeMin=13;label.enableAutoSizing=true;}}
+
+        // Store copy must match how ads actually run (timed interstitials during play, not between rounds).
+        var removeAdsText=panel.Find("Shop/Remove Ads/Description")?.GetComponent<TMP_Text>();
+        if(removeAdsText)removeAdsText.text="One-time purchase. Removes the automatic ads that play during your shifts.";
+
+        // Art for the runtime services overlay (internet gate, purchase status, ad countdown, reward button).
+        const string ArtPath="Assets/Resources/QuarryOverlayArt.asset";
+        var overlayArt=AssetDatabase.LoadAssetAtPath<Bulldozer.Services.QuarryOverlayArt>(ArtPath);
+        if(!overlayArt){overlayArt=ScriptableObject.CreateInstance<Bulldozer.Services.QuarryOverlayArt>();AssetDatabase.CreateAsset(overlayArt,ArtPath);}
+        overlayArt.boldFont=bold;overlayArt.bodyFont=AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/0_ProjectData/UI/Fonts/Barlow/Barlow-Medium SDF.asset");
+        overlayArt.panel=panels["PanelSquare"];overlayArt.button=panels["AmberButton"];overlayArt.strip=gameplay["StripAmber"];
+        overlayArt.warning=panels["Warning"];overlayArt.spinner=panels["Reset"];overlayArt.play=panels["Play"];
+        overlayArt.panelMultiplier=1;overlayArt.buttonMultiplier=1;overlayArt.stripMultiplier=2.4f;
+        EditorUtility.SetDirty(overlayArt);AssetDatabase.SaveAssets();
 
         // Cinematic letterbox for guidance camera shots: above the HUD, below sheets and the scene fade.
         var cinematic=Object.FindFirstObjectByType<QuarryCameraGuidance>(FindObjectsInactive.Include);

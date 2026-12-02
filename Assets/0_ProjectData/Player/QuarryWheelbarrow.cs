@@ -56,6 +56,7 @@ namespace Bulldozer.Player
             equipment.cargoRoot=Pushing?loadRoot:backpackRoot;equipment.SetPickaxeVisible(!Pushing);player.CancelMining();player.touchControls.Move=Vector2.zero;
             player.runSpeed=Pushing?2.5f:originalSpeed;bodyCollider.enabled=!Pushing;lastPlayer=player.transform.position;Refresh();
             player.ActiveWheelbarrow=Pushing?this:null;
+            if(Pushing)Bulldozer.Services.QuarryFunnel.Once("cart_used");
             turnVelocity=0;
             lastRotation=player.visual.rotation;
             if(Pushing)transform.SetPositionAndRotation(CartPosition(),lastRotation);
