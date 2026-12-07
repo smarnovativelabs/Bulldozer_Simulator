@@ -67,7 +67,7 @@ namespace Bulldozer.Player
                 if(!guide.equipment.Commit(state)){Finish();return;}
                 introPrepared=false;Playing=true;ActiveCue=PlayerIntro;ShotsStarted++;
                 began=Time.unscaledTime;
-                guide.ShowCameraHint("WELCOME TO YOUR QUARRY","Mine stone, refine ore, and load the trucks.  Tap to continue.");
+                guide.ShowCameraHint("WELCOME TO YOUR QUARRY","Mine, refine and ship stone.  Tap to continue.");
                 return;
             }
             if(Playing)
@@ -94,12 +94,12 @@ namespace Bulldozer.Player
             if(!guide||!output||guide.player.InputBlocked||guide.player.IsMining||guide.player.Speed>.15f||guide.equipment.UsingWheelbarrow)return;
             var s=guide.equipment.Snapshot;
             if(!s.firstRefineryDeposit&&guide.equipment.IsFull)
-                TryShow(Refinery,guide.production.inputZone.transform.position,"REFINERY INPUT","Unload here. After your first deposit, a full bag no longer stops mining.");
+                TryShow(Refinery,guide.production.inputZone.transform.position,"REFINERY INPUT","Drop your ore here to refine it.");
             else if(s.wheelbarrowUnlocked&&cart)
-                TryShow(Wheelbarrow,cart.transform.position,"YOUR WHEELBARROW","Carry 12 ore per trip. Use the cart here; park it to mine.");
+                TryShow(Wheelbarrow,cart.transform.position,"YOUR WHEELBARROW","Carries 12 ore. Park it when you want to mine.");
             // The player has experienced mining and at least one unloading trip before this optional suggestion.
             if(!Playing&&s.firstRefineryDeposit&&s.taskRocks>=2&&s.damageLevel==0&&s.coins>=guide.equipment.DamageCost&&guide.upgrades)
-                TryShow(Workbench,guide.upgrades.zone.transform.position,"OPTIONAL PICKAXE UPGRADE","Upgrade here for fewer hits on tough rocks. Buying is optional.");
+                TryShow(Workbench,guide.upgrades.zone.transform.position,"PICKAXE UPGRADES","Tap UPGRADE anytime. A better pickaxe breaks rocks faster.");
         }
         void PrepareIntro()
         {

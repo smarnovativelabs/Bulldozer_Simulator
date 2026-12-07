@@ -43,8 +43,26 @@ namespace Bulldozer.Player
         MineableRock[] rocks;NavMeshObstacle[] rockObstacles;
         Mesh mesh;Vector2 restingPosition;float evaluateAt,drawAt,changedAt,celebrateUntil;int count,lastDeliveries,lastLevel;bool initialized;
         bool cameraHint; string currentBody;Color tint=new Color(.35f,1,.7f);
+        // First-time-only guidance: each how-to (ground arrows, objective card, one-off status
+        // text) shows until the player has done it once, then never again on this install.
+        const string LearnedPrefix="Quarry.Learned.";
+        // These are learned by doing the action; any other hint is learned once it has been
+        // on screen for a while and the player moves on to something else.
+        static readonly string[] ActionHints={"mine","pickup","refine","firstfull","collect","load"};
+        const float ReadSeconds=2f;
+        static readonly HashSet<string> learned=new HashSet<string>();
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetLearnedCache()=>learned.Clear();
+        public static bool IsLearned(string key)=>learned.Contains(key)||(PlayerPrefs.GetInt(LearnedPrefix+key,0)==1&&learned.Add(key));
+        public static bool MarkLearned(string key){if(IsLearned(key))return false;learned.Add(key);PlayerPrefs.SetInt(LearnedPrefix+key,1);PlayerPrefs.Save();return true;}
+        public bool ShowingGuide=>cameraHint||!hintLearned;
+        string hintKey;float hintSince,visibility;bool hintLearned;int prevDepleted,prevDrops,prevCarried;
         void Start()
         {
+            var saved=equipment.Snapshot;
+            // Players who already delivered a truck know the core loop; don't replay it for them.
+            if(saved.trucksCompleted>0)foreach(var key in ActionHints)MarkLearned(key);
+            if(saved.firstRefineryDeposit){MarkLearned("refine");MarkLearned("firstfull");}
+            prevDepleted=saved.depletedBlocks.Length;prevDrops=saved.groundDrops.Length;prevCarried=saved.items.Length+saved.backpackItems.Length+saved.barrowItems.Length;
             route=new NavMeshPath();
             var state=equipment.Snapshot;
             rocks=FindObjectsByType<MineableRock>(FindObjectsSortMode.None).Where(r=>r.Available(state)).ToArray();rockObstacles=new NavMeshObstacle[rocks.Length];
@@ -58,12 +76,13 @@ namespace Bulldozer.Player
             if(Time.unscaledTime>=evaluateAt){evaluateAt=Time.unscaledTime+.4f;RefreshObjective();}
             float age=Time.unscaledTime-changedAt,t=Mathf.Clamp01(age/.35f),ease=1-Mathf.Pow(1-t,3);
             bool expanded=cameraHint||age<5f;
+            visibility=Mathf.MoveTowards(visibility,ShowingGuide?1:0,Time.unscaledDeltaTime/.25f);
             message.gameObject.SetActive(expanded);
             dialog.sizeDelta=new Vector2(dialog.sizeDelta.x,expanded?expandedHeight:collapsedHeight);
             if(headingState!=(expanded?1:0)){headingState=expanded?1:0;var r=heading.rectTransform;float h=r.rect.height,top=expanded?headingInset:Mathf.Max(0,(collapsedHeight-h)*.5f);r.offsetMax=new Vector2(r.offsetMax.x,-top);r.offsetMin=new Vector2(r.offsetMin.x,-top-h);}
             // New objectives slide in from the left edge with a small overshoot; the icon wiggles once.
             float back=1+2.70158f*Mathf.Pow(t-1,3)+1.70158f*Mathf.Pow(t-1,2);
-            dialog.anchoredPosition=restingPosition+Vector2.left*(1-back)*90;dialogGroup.alpha=ease;
+            dialog.anchoredPosition=restingPosition+Vector2.left*(1-back)*90;dialogGroup.alpha=ease*visibility;
             if(goalIcon)goalIcon.rectTransform.localRotation=Quaternion.Euler(0,0,age<1.4f?Mathf.Sin(age*20)*14*Mathf.Exp(-age*3):0);
             dialog.localScale=Vector3.one*(1+Mathf.Sin(t*Mathf.PI)*.035f);
             message.maxVisibleCharacters=cameraHint?int.MaxValue:Mathf.CeilToInt(Mathf.Max(0,age-.12f)*65);
@@ -78,30 +97,43 @@ namespace Bulldozer.Player
             if(!equipment||rocks==null||cameraHint)return;
             for(int i=0;i<rocks.Length;i++)if(rocks[i]&&rockObstacles[i])rockObstacles[i].enabled=!rocks[i].Depleted;
             var s=equipment.Snapshot;int raw=0,refined=0;foreach(int id in s.items){if(MiningResources.Refined(id))refined++;else raw++;}
+            int carried=s.items.Length+s.backpackItems.Length+s.barrowItems.Length;
+            if(s.depletedBlocks.Length>prevDepleted)MarkLearned("mine");
+            if(s.groundDrops.Length<prevDrops&&carried>prevCarried)MarkLearned("pickup");
+            prevDepleted=s.depletedBlocks.Length;prevDrops=s.groundDrops.Length;prevCarried=carried;
             Goal goal;Vector3 target;string title,body;int step;
-            if(s.roundBonusClaimed){goal=Goal.Finished;target=player.transform.position;title="EXCAVATION COMPLETE";body="Choose NEXT EXCAVATION to continue. Your cash and upgrades carry forward.";step=5;}
-            else if(equipment.MiningBlockedByCapacity){goal=Goal.Refine;target=production.inputZone.transform.position;title="FIRST FULL BAG";body="Place ore on the refinery input once. After that, mining stays available even when your bag is full.";step=2;}
-            else if(upgrades&&s.firstRefineryDeposit&&s.damageLevel==0&&(s.guidanceSeenMask&WorkbenchHint)==0&&s.coins>=equipment.DamageCost&&!equipment.UsingWheelbarrow){goal=Goal.Upgrade;target=upgrades.zone.transform.position;title="YOUR FIRST PICKAXE UPGRADE";body="You have enough cash! Optional workbench upgrade: $"+equipment.DamageCost+" doubles your pickaxe damage. Your loose stone stays here.";step=5;}
-            else if(refined>0){goal=Goal.Load;target=production.sellZone.transform.position;title="SHIP IT!";body="Walk onto the loading pad. Your stone will stack here, then load onto a truck automatically.";step=4;}
-            else if(s.roundIndex==0&&s.damageLevel==0&&s.taskRocks<2&&!equipment.IsFull&&s.groundDrops.Length==0&&s.depletedBlocks.Length<rocks.Length){goal=Goal.Mine;target=NearestRock();if(target==Vector3.positiveInfinity)target=player.transform.position;title="STARTER BONUS: BREAK 2 ROCKS";body="Break two rocks to earn $10 for your first pickaxe upgrade. Collect loose stone as you go.";step=1;}
-            else if(raw>0&&(equipment.IsFull||s.groundDrops.Length==0)){goal=Goal.Refine;target=production.inputZone.transform.position;title="FEED THE REFINERY";body="Unload here to collect more ore. You can also keep mining: extra ore stays on the ground.";step=2;}
-            else if(raw==0&&s.refineryOutput.Length>0){goal=Goal.Collect;target=production.outputZone.transform.position;title="YOUR STONE IS READY";body="Step onto COLLECT to pick up the finished stone. Next stop: the trucks!";step=3;}
-            else if(s.groundDrops.Length>0&&!equipment.IsFull){goal=Goal.PickUp;target=s.groundDrops[0].position;foreach(var drop in s.groundDrops)if((drop.position-player.transform.position).sqrMagnitude<(target-player.transform.position).sqrMagnitude)target=drop.position;title="PICK UP YOUR STONES";body="Walk near the loose stones and they fly to you. Let's fill that rack!";step=1;}
-            else if(raw>0){goal=Goal.Refine;target=production.inputZone.transform.position;title="FEED THE REFINERY";body="Follow the arrows to the input pad. Unloading happens automatically.";step=2;}
-            else if(!equipment.UsingWheelbarrow&&s.barrowItems.Length>0&&equipment.drops&&equipment.drops.carrierPickup){goal=Goal.PickUp;target=equipment.drops.carrierPickup.position;title="CARGO IN YOUR CART";body="Return to your wheelbarrow and tap USE CART to finish unloading its cargo.";step=2;}
-            else if(equipment.UsingWheelbarrow&&s.backpackItems.Length>0){goal=Goal.PickUp;target=player.transform.position;title="CHECK YOUR BACKPACK";body="Tap PARK CART to carry and unload the stones stored in your backpack.";step=2;}
-            else if(upgrades&&s.trucksCompleted>0&&s.damageLevel<3&&(s.guidanceSeenMask&WorkbenchHint)==0&&s.coins>=equipment.DamageCost){goal=Goal.Upgrade;target=upgrades.zone.transform.position;title="PUT THAT CASH TO WORK";body="Visit the workbench and upgrade your pickaxe for tougher rocks. Break rocks with fewer swings!";step=5;}
+            // Upgrades are bought from the HUD UPGRADE button anywhere, so the upgrade hint draws no route to the workbench.
+            if(s.roundBonusClaimed){goal=Goal.Finished;target=player.transform.position;title="EXCAVATION COMPLETE";body="Tap NEXT EXCAVATION. Your cash and upgrades stay.";step=5;}
+            else if(equipment.MiningBlockedByCapacity){goal=Goal.Refine;target=production.inputZone.transform.position;title="FIRST FULL BAG";body="Drop your ore at the refinery once. Then you can mine with a full bag.";step=2;}
+            else if(upgrades&&s.firstRefineryDeposit&&s.damageLevel==0&&(s.guidanceSeenMask&WorkbenchHint)==0&&s.coins>=equipment.DamageCost&&!equipment.UsingWheelbarrow){goal=Goal.Upgrade;target=player.transform.position;title="UPGRADE YOUR PICKAXE";body="Tap UPGRADE: $"+equipment.DamageCost+" doubles your pickaxe power.";step=5;}
+            else if(refined>0){goal=Goal.Load;target=production.sellZone.transform.position;title="SHIP IT!";body="Stand on the loading pad. The truck loads by itself.";step=4;}
+            else if(s.roundIndex==0&&s.damageLevel==0&&s.taskRocks<2&&!equipment.IsFull&&s.groundDrops.Length==0&&s.depletedBlocks.Length<rocks.Length){goal=Goal.Mine;target=NearestRock();if(target==Vector3.positiveInfinity)target=player.transform.position;title="BREAK 2 ROCKS";body="Earn $10 for your first upgrade. Grab the loose stone too.";step=1;}
+            else if(raw>0&&(equipment.IsFull||s.groundDrops.Length==0)){goal=Goal.Refine;target=production.inputZone.transform.position;title="FEED THE REFINERY";body="Drop your ore here. Extra ore waits on the ground.";step=2;}
+            else if(raw==0&&s.refineryOutput.Length>0){goal=Goal.Collect;target=production.outputZone.transform.position;title="STONE READY!";body="Step on COLLECT, then take it to the trucks.";step=3;}
+            else if(s.groundDrops.Length>0&&!equipment.IsFull){goal=Goal.PickUp;target=s.groundDrops[0].position;foreach(var drop in s.groundDrops)if((drop.position-player.transform.position).sqrMagnitude<(target-player.transform.position).sqrMagnitude)target=drop.position;title="PICK UP STONES";body="Walk near loose stones to grab them.";step=1;}
+            else if(raw>0){goal=Goal.Refine;target=production.inputZone.transform.position;title="FEED THE REFINERY";body="Follow the arrows to the refinery.";step=2;}
+            else if(!equipment.UsingWheelbarrow&&s.barrowItems.Length>0&&equipment.drops&&equipment.drops.carrierPickup){goal=Goal.PickUp;target=equipment.drops.carrierPickup.position;title="CARGO IN YOUR CART";body="Go to your cart and tap USE CART.";step=2;}
+            else if(equipment.UsingWheelbarrow&&s.backpackItems.Length>0){goal=Goal.PickUp;target=player.transform.position;title="CHECK YOUR BACKPACK";body="Tap PARK CART to unload your backpack.";step=2;}
+            else if(upgrades&&s.trucksCompleted>0&&s.damageLevel<3&&(s.guidanceSeenMask&WorkbenchHint)==0&&s.coins>=equipment.DamageCost){goal=Goal.Upgrade;target=player.transform.position;title="UPGRADE TIME";body="Tap UPGRADE. A better pickaxe breaks rocks faster.";step=5;}
             else
             {
                 goal=Goal.Mine;target=NearestRock();step=1;
-                title=s.refineryInput.Length>0?"KEEP THE QUARRY MOVING":"LET'S BREAK SOME ROCKS";
-                body=s.refineryInput.Length>0?"The refinery is working. Follow the arrows and mine more stone while it runs.":s.loadingQueue.Length>0?"Your delivery is being handled. Mine another batch while the trucks work.":"Follow the arrows. Stop beside the marked rock and your miner will swing automatically.";
-                if(target==Vector3.positiveInfinity){goal=Goal.Finished;target=player.transform.position;title="QUARRY CLEARED!";body=s.refineryInput.Length>0?"Your last stones are refining. Collect them when they're ready.":"Great work! Finish your deliveries and spend your cash at the workbench.";step=5;}
+                title=s.refineryInput.Length>0?"KEEP MINING":"BREAK SOME ROCKS";
+                body=s.refineryInput.Length>0?"The refinery is busy. Mine more stone.":s.loadingQueue.Length>0?"Trucks are loading. Mine another batch.":"Follow the arrows and stand next to a rock.";
+                if(target==Vector3.positiveInfinity){goal=Goal.Finished;target=player.transform.position;title="QUARRY CLEARED!";body=s.refineryInput.Length>0?"Collect your last stones when they are ready.":"Great work! Finish deliveries and buy upgrades.";step=5;}
             }
             if(equipment.UsingWheelbarrow&&(goal==Goal.Mine||goal==Goal.Upgrade)){
-                if(player.transform.position.x>16){goal=Goal.Return;title="RETURN TO THE MAIN QUARRY";body="Follow the exit lane to the refinery. You can park the cart anywhere to mine.";target=production.inputZone.transform.position;}
-                else {title="PARK TO USE YOUR PICKAXE";body="Tap PARK CART to leave the wheelbarrow. Its cargo stays safe while you mine on foot.";target=player.transform.position;}
+                if(player.transform.position.x>16){goal=Goal.Return;title="BACK TO THE QUARRY";body="Follow the lane to the refinery.";target=production.inputZone.transform.position;}
+                else {title="PARK YOUR CART";body="Tap PARK CART to mine. Your cargo stays safe.";target=player.transform.position;}
             }
+            string key=HintKey(goal,title);
+            if(key!=hintKey)
+            {
+                // Leaving a read-only hint after it was on screen long enough counts as learned.
+                if(hintKey!=null&&!hintLearned&&System.Array.IndexOf(ActionHints,hintKey)<0&&Time.unscaledTime-hintSince>=ReadSeconds)MarkLearned(hintKey);
+                hintKey=key;hintSince=Time.unscaledTime;
+            }
+            hintLearned=IsLearned(key);
             bool changed=!initialized||goal!=CurrentGoal||body!=currentBody;
             if(s.trucksCompleted>lastDeliveries)Celebrate("DELIVERY PAID!  CASH +");
             if(s.damageLevel+s.capacityLevel+s.speedLevel>lastLevel)Celebrate("UPGRADE COMPLETE!");
@@ -111,6 +143,20 @@ namespace Bulldozer.Player
             if(changed&&goalIcon&&goalSprites!=null&&(int)goal<goalSprites.Length&&goalSprites[(int)goal])goalIcon.sprite=goalSprites[(int)goal];
             if(changed){changedAt=Time.unscaledTime;heading.text=title;message.text=body;stepLabel.text="QUARRY GUIDE  /  "+step+" OF 5";progress.fillAmount=step/5f;accent.color=progress.color=tint;initialized=true;}
             CalculateRoute();
+        }
+        static string HintKey(Goal goal,string title)
+        {
+            switch(goal)
+            {
+                case Goal.Return:return "return";
+                case Goal.Finished:return title=="QUARRY CLEARED!"?"cleared":"finished";
+                case Goal.Refine:return title=="FIRST FULL BAG"?"firstfull":"refine";
+                case Goal.Collect:return "collect";
+                case Goal.Load:return "load";
+                case Goal.PickUp:return title=="CARGO IN YOUR CART"?"cart":title=="CHECK YOUR BACKPACK"?"backpack":"pickup";
+                case Goal.Upgrade:return title=="PARK YOUR CART"?"park":"upgrade";
+                default:return title=="PARK YOUR CART"?"park":"mine";
+            }
         }
         void Celebrate(string text){completionLabel.text=text;celebrateUntil=Time.unscaledTime+2.2f;}
         Vector3 NearestRock()
@@ -134,13 +180,14 @@ namespace Bulldozer.Player
         }
         void CalculateRoute()
         {
-            HasRoute=false;count=0;if(CurrentGoal==Goal.Finished)return;
+            HasRoute=false;count=0;if(CurrentGoal==Goal.Finished||CurrentGoal==Goal.Upgrade)return;
             // The cart needs room to turn around the quarry bank. Route through the
             // marked entrance and turn pocket rather than cutting its inside corner.
             Vector3 routeDestination=Destination,position=player.transform.position;
             if(equipment.UsingWheelbarrow&&Destination.x<14&&position.x>16){
-                if(position.z>2.4f&&position.x>18)routeDestination=new Vector3(20.45f,0,2.1f);
-                else if(position.z>-3.4f)routeDestination=new Vector3(position.x>18?20.45f:16.7f,0,-3.8f);
+                // Copper Ridge sits 0.75 m east of its first layout (gate centre x 21.25) so the return lane is wide enough to walk.
+                if(position.z>2.4f&&position.x>18.75f)routeDestination=new Vector3(21.2f,0,2.1f);
+                else if(position.z>-3.4f)routeDestination=new Vector3(position.x>18.75f?21.2f:17.1f,0,-3.8f);
                 else routeDestination=new Vector3(12,0,-3.8f);
             }
             var filter=new NavMeshQueryFilter{agentTypeID=agentTypeId,areaMask=NavMesh.AllAreas};
@@ -151,7 +198,7 @@ namespace Bulldozer.Player
         void DrawPath()
         {
             vertices.Clear();colors.Clear();indices.Clear();
-            if(HasRoute&&!player.InputBlocked&&!player.IsMining)
+            if(HasRoute&&ShowingGuide&&!player.InputBlocked&&!player.IsMining)
             {
                 float offset=.55f+Mathf.Repeat(Time.unscaledTime*.8f,.7f);int arrows=0;
                 for(int i=1;i<count&&arrows<12;i++)

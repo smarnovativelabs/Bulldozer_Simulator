@@ -32,7 +32,8 @@ MonoBehaviour:
   firebaseConfigurationAdded: 1
   adApplicationIdsConfigured: 1
   underAgeOfConsent: 0
-  interstitialCooldown: 90
+  firstInterstitialDelay: 90
+  interstitialCooldown: 120
   privacyPolicyUrl: https://perigames.com/privacy
   rewardedCashAmount: 50
   interstitialWarningSeconds: 5

@@ -38,6 +38,8 @@ namespace Bulldozer.UI {
     }
    }
   }
+  // For pages that change layout at runtime (the upgrades sheet grows a CART row): the new spot becomes the row's home.
+  public void SetRowHome(RectTransform row,Vector2 home){if(!row)return;rowHomes[row]=home;row.anchoredPosition=home;}
   void ResetRows(){foreach(var row in animatedRows){if(!row)continue;row.DOKill();if(rowHomes.TryGetValue(row,out var home))row.anchoredPosition=home;var group=row.GetComponent<CanvasGroup>();if(group){group.DOKill();group.alpha=1;}}animatedRows.Clear();}
   public void Close(){
    if(!gameObject.activeSelf)return;motion?.Kill();ResetRows();IsOpen=false;panelGroup.interactable=false;

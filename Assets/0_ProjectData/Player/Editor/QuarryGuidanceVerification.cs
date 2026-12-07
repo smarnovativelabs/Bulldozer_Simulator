@@ -20,7 +20,7 @@ namespace Bulldozer.Player.Editor
             state=e.Snapshot;state.items=new[]{6};e.Commit(state);g.RefreshObjective();check(g.CurrentGoal==QuarryGuidance.Goal.Load&&g.HasRoute,"Refined cargo points to the loading pad");
             state=e.Snapshot;state.items=Array.Empty<int>();state.refineryOutput=new[]{6};e.Commit(state);g.RefreshObjective();check(g.CurrentGoal==QuarryGuidance.Goal.Collect&&g.HasRoute,"Ready output points to collection");
             state=e.Snapshot;state.refineryOutput=Array.Empty<int>();state.refineryInput=new[]{1};e.Commit(state);g.RefreshObjective();check(g.CurrentGoal==QuarryGuidance.Goal.Mine,"Guide encourages mining while the refinery works");
-            state=e.Snapshot;state.refineryInput=Array.Empty<int>();state.coins=25;state.trucksCompleted=1;e.Commit(state);g.RefreshObjective();check(g.CurrentGoal==QuarryGuidance.Goal.Upgrade&&g.HasRoute,"First affordable pickaxe upgrade is suggested");
+            state=e.Snapshot;state.refineryInput=Array.Empty<int>();state.coins=25;state.trucksCompleted=1;e.Commit(state);g.RefreshObjective();check(g.CurrentGoal==QuarryGuidance.Goal.Upgrade&&!g.HasRoute,"First affordable pickaxe upgrade points to the UPGRADE button, not the workbench");
             state=e.Snapshot;state.damageLevel=1;e.Commit(state);g.RefreshObjective();check(g.CurrentGoal==QuarryGuidance.Goal.Mine,"Guide resumes production after the upgrade");
             string before=JsonUtility.ToJson(e.Snapshot);g.RefreshObjective();check(before==JsonUtility.ToJson(e.Snapshot),"Guidance does not mutate inventory or cash");
             check(!g.dialogGroup.blocksRaycasts&&!g.dialogGroup.interactable,"Dialog does not intercept movement input");

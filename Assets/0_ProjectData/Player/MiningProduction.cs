@@ -20,7 +20,10 @@ namespace Bulldozer.Player
         [Min(.1f)] public float secondsPerItem=.7f;
         // Hopper flight that precedes each processing countdown, and the short pauses
         // before a first item / first loaded block starts moving.
-        const float FeedSeconds=.3f, StartDelay=.25f, TruckFlightSeconds=.45f, TruckTransferInterval=.3f;
+        // Player hand-offs (refinery input, output pickup, loading pad) and pad-to-truck moves
+        // were tuned faster after playtest feedback that stacking felt slow.
+        const float FeedSeconds=.2f, StartDelay=.12f, TruckFlightSeconds=.3f, TruckTransferInterval=.15f;
+        const float HandOffInterval=.1f, HandOffFlightSeconds=.35f;
         // Truck bed pallet (local to the cargo root, which sits at the bed's rear-centre; the cab is +x).
         // Blocks show 1.6x larger in the truck and pack a tight 4 x 2 pallet from the cab backwards,
         // so even two blocks read as real cargo instead of small dots spread over a 2.7 m bed.
@@ -88,11 +91,12 @@ namespace Bulldozer.Player
                 nextProgressSave=Time.unscaledTime+.5f;
                 equipment.SaveRefiningProgress(processing);
             }
-            if(furnaceLight)furnaceLight.intensity=feeding?2.2f+Mathf.Sin(Time.time*14)*.3f:.3f;
+            // The realtime glow costs an extra per-pixel light pass, so it only runs while refining.
+            if(furnaceLight){if(furnaceLight.enabled!=feeding)furnaceLight.enabled=feeding;if(feeding)furnaceLight.intensity=2.2f+Mathf.Sin(Time.time*14)*.3f;}
             transfer-=Time.deltaTime;
             if(transfer<=0&&!player.InputBlocked&&!player.IsMining)
             {
-                transfer=.22f;
+                transfer=HandOffInterval;
                 Vector3 interaction=equipment.UsingWheelbarrow&&equipment.drops&&equipment.drops.carrierPickup?equipment.drops.carrierPickup.position:player.transform.position;
                 interaction.y=player.transform.position.y;
                 if(Contains(inputZone,interaction))DepositRaw();
@@ -110,9 +114,10 @@ namespace Bulldozer.Player
             bool empty=s.refineryInput.Length==0;int id=s.items[i];s.refineryInput=s.refineryInput.Append(id).ToArray();s.items=s.items.Where((_,n)=>n!=i).ToArray();
             s.firstRefineryDeposit=true; // Same durable transaction: a failed deposit cannot unlock mining.
             if(!equipment.Commit(s))return false;Bulldozer.Services.QuarryFunnel.Once("05_first_refine_drop");
+            QuarryGuidance.MarkLearned("refine");QuarryGuidance.MarkLearned("firstfull");
             if(empty)inputReady=Time.time+StartDelay;
-            if(effects)effects.Fly(id,equipment.cargoRoot.position,inputStack.position);
-            Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Place,inputStack.position);Status("Stone placed on refinery input");return true;
+            if(effects)effects.Fly(id,equipment.cargoRoot.position,inputStack.position,null,HandOffFlightSeconds);
+            Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Place,inputStack.position);StatusOnce("deposit","Stone placed on refinery input");return true;
         }
         public bool ProcessOne()
         {
@@ -122,7 +127,7 @@ namespace Bulldozer.Player
             s.refiningSeconds=0;
             if(!equipment.Commit(s))return false;processing=0;feeding=false;
             if(effects)effects.Finished(id);Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Ready,outputStack.position);
-            if(s.refineryOutput.Length==1)Status("Refined ore ready - collect from the output tray");return true;
+            if(s.refineryOutput.Length==1)StatusOnce("ready","Refined ore ready - collect from the output tray");return true;
         }
         void OnApplicationPause(bool paused){if(paused&&equipment)equipment.SaveRefiningProgress(processing);}
         void OnApplicationFocus(bool focused){if(!focused&&equipment)equipment.SaveRefiningProgress(processing);}
@@ -131,8 +136,8 @@ namespace Bulldozer.Player
         {
             var s=equipment.Snapshot;if(equipment.IsFull||s.refineryOutput.Length==0)return false;
             int id=s.refineryOutput[0];s.items=s.items.Append(id).ToArray();s.refineryOutput=s.refineryOutput.Skip(1).ToArray();
-            if(!equipment.Commit(s))return false;if(effects)effects.Fly(id,effects.tray.position,equipment.cargoRoot.position,equipment.cargoRoot);
-            Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Pickup,outputStack.position);Bulldozer.Services.QuarryFunnel.Once("06_first_collect");Status("Finished stone collected - take it to LOADING");return true;
+            if(!equipment.Commit(s))return false;QuarryGuidance.MarkLearned("collect");if(effects)effects.Fly(id,effects.tray.position,equipment.cargoRoot.position,equipment.cargoRoot,HandOffFlightSeconds);
+            Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Pickup,outputStack.position);Bulldozer.Services.QuarryFunnel.Once("06_first_collect");StatusOnce("collect","Finished stone collected - take it to LOADING");return true;
         }
         // The ground buffer accepts goods even when both vehicles are travelling.
         public bool LoadTruck()
@@ -140,9 +145,9 @@ namespace Bulldozer.Player
             var s=equipment.Snapshot;int i=Array.FindIndex(s.items,MiningResources.Refined);
             if(i<0||s.loadingQueue.Length>=100)return false;
             bool empty=s.loadingQueue.Length==0;int id=s.items[i];s.loadingQueue=s.loadingQueue.Append(id).ToArray();s.items=s.items.Where((_,n)=>n!=i).ToArray();
-            if(!equipment.Commit(s))return false;if(empty)loadingReady=Time.time+StartDelay;
-            if(effects)effects.Fly(id,equipment.cargoRoot.position,loadingStack.position);
-            Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Place,loadingStack.position);Bulldozer.Services.QuarryFunnel.Once("07_first_load");Status("Stone placed on loading pad");return true;
+            if(!equipment.Commit(s))return false;QuarryGuidance.MarkLearned("load");if(empty)loadingReady=Time.time+StartDelay;
+            if(effects)effects.Fly(id,equipment.cargoRoot.position,loadingStack.position,null,HandOffFlightSeconds);
+            Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Place,loadingStack.position);Bulldozer.Services.QuarryFunnel.Once("07_first_load");StatusOnce("load","Stone placed on loading pad");return true;
         }
         public bool TransferToTruck()
         {
@@ -196,6 +201,8 @@ namespace Bulldozer.Player
             Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Place,item.position);Bulldozer.UI.QuarryHaptics.Play(Bulldozer.UI.QuarryHaptics.Kind.Pickup);
         }
         void Status(string text)=>player.visual.GetComponent<MinerMining>().ShowStatus(text);
+        // How-to messages are told once per install; rewards (delivery cash) still show every time.
+        void StatusOnce(string key,string text){if(QuarryGuidance.MarkLearned("status_"+key))Status(text);}
         // Only the final exhausted-quarry load may leave below capacity. Commit payment
         // and removal together so restarting cannot sell the same material twice.
         public bool TryDispatchFinalLoad()

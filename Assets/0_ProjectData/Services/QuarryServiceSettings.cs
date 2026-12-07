@@ -22,7 +22,11 @@ namespace Bulldozer.Services
         [Tooltip("Set after adding this game's app IDs in Google Mobile Ads settings.")]
         public bool adApplicationIdsConfigured;
         public bool underAgeOfConsent;
-        [Min(60)] public float interstitialCooldown = 180;
+        // Both delays are the full time until the ad shows; the warning countdown runs inside them.
+        [Tooltip("Seconds of gameplay before the first interstitial of a session (warning included).")]
+        [Min(30)] public float firstInterstitialDelay = 90;
+        [Tooltip("Seconds between later interstitials (warning included).")]
+        [Min(60)] public float interstitialCooldown = 120;
         public string privacyPolicyUrl;
         [Min(1)] public int rewardedCashAmount = 50;
         [Range(1, 10)] public int interstitialWarningSeconds = 5;

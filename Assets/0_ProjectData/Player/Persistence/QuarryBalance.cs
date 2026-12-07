@@ -18,6 +18,11 @@ namespace Bulldozer.Player.Persistence
         public static int OrderSize(int trucksCompleted)=>orders[Math.Min(Math.Max(trucksCompleted,0),orders.Length-1)];
         public static int CapacityCost(int level)=>rack[Math.Min(Math.Max(level,0),rack.Length-1)];
         public static int SpeedCost(int level)=>speed[Math.Min(Math.Max(level,0),speed.Length-1)];
+        // Cart (wheelbarrow) capacity after it is bought: 12 ore, +2 per level, 22 at max.
+        static readonly int[] cart={90,160,260,400,600};
+        public const int CartMaxLevel=5;
+        public static int CartCost(int level)=>cart[Math.Min(Math.Max(level,0),cart.Length-1)];
+        public static int CartCapacity(int level)=>12+2*Math.Min(Math.Max(level,0),CartMaxLevel);
         public static int Profile(int round)=>round==0?0:1+(round-1)%3;
         public static int PremiumOre(int round)=>(round/3)%6;
         public static float ProcessingMultiplier(int round)=>Profile(round)==2?.8f:1f;

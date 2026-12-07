@@ -54,7 +54,7 @@ namespace Bulldozer.Player
             Vector3 destination=guide.Destination;
             float distance=Vector3.Distance(guide.player.transform.position,destination);
             Vector3 projected=OffScreenIndicatorCore.GetScreenPosition(view,destination+Vector3.up*.25f);
-            bool show=guide.HasRoute&&guide.CurrentGoal!=QuarryGuidance.Goal.Finished&&!guide.player.IsMining&&
+            bool show=guide.HasRoute&&guide.ShowingGuide&&guide.CurrentGoal!=QuarryGuidance.Goal.Finished&&!guide.player.IsMining&&
                 distance>2&&!OffScreenIndicatorCore.IsTargetVisible(projected)&&float.IsFinite(distance);
             marker.gameObject.SetActive(show);if(!show)return;
             // Keep clear of the joystick, action button, task panel, top HUD and screen notches.
@@ -73,7 +73,7 @@ namespace Bulldozer.Player
         {
             switch(goal){case QuarryGuidance.Goal.Mine:return "MINE";case QuarryGuidance.Goal.PickUp:return "COLLECT";
                 case QuarryGuidance.Goal.Refine:return "REFINERY";case QuarryGuidance.Goal.Collect:return "READY ORE";
-                case QuarryGuidance.Goal.Load:return "LOADING";case QuarryGuidance.Goal.Upgrade:return "WORKBENCH";case QuarryGuidance.Goal.Return:return "EXIT";default:return "";}
+                case QuarryGuidance.Goal.Load:return "LOADING";case QuarryGuidance.Goal.Upgrade:return "UPGRADE";case QuarryGuidance.Goal.Return:return "EXIT";default:return "";}
         }
         bool PlayShine(UIShiny effect)
         {

@@ -37,6 +37,15 @@ namespace Bulldozer.Player
             var next=Snapshot;next.coins-=SpeedCost;next.speedLevel++;if(!Commit(next))return false;Bulldozer.Services.QuarryFunnel.Send("upgrade_speed",SpeedLevel);Bulldozer.Services.QuarryFunnel.Once("09_first_upgrade");return true;
         }
         public int CapacityLevel=>progress?.Current.capacityLevel??0;
+        public bool CartUnlocked=>progress?.Current.wheelbarrowUnlocked??false;
+        public int CartLevel=>progress?.Current.cartLevel??0;
+        public int CartCost=>QuarryBalance.CartCost(CartLevel);
+        public int CartCapacity=>QuarryBalance.CartCapacity(CartLevel);
+        public bool TryUpgradeCart()
+        {
+            if(progress==null||!CartUnlocked||CartLevel>=QuarryBalance.CartMaxLevel||Cash<CartCost)return false;
+            var next=Snapshot;next.coins-=CartCost;next.cartLevel++;if(!Commit(next))return false;Bulldozer.Services.QuarryFunnel.Send("upgrade_cart",CartLevel);return true;
+        }
         public int Damage=>QuarryBalance.PickaxeDamage(DamageLevel);
         public int NextDamage=>QuarryBalance.PickaxeDamage(DamageLevel+1);
         public int DamageCost=>QuarryBalance.DamageCost(DamageLevel);
@@ -45,7 +54,7 @@ namespace Bulldozer.Player
         public string SavePath=>progress?.Path;
         public bool UsingWheelbarrow=>progress?.Current.usingWheelbarrow??false;
         public bool WheelbarrowUnlocked=>progress?.Current.wheelbarrowUnlocked??false;
-        public int Capacity=>UsingWheelbarrow?12:5+CapacityLevel;
+        public int Capacity=>UsingWheelbarrow?CartCapacity:5+CapacityLevel;
         public bool IsFull=>CargoCount>=Capacity;
         public bool MiningBlockedByCapacity=>IsFull&&!(progress?.Current.firstRefineryDeposit??false);
         public bool PickaxeVisible=>pickaxe&&pickaxe.activeInHierarchy;

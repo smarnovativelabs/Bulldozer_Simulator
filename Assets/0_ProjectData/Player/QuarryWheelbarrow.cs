@@ -44,7 +44,9 @@ namespace Bulldozer.Player
             if(player.InputBlocked||player.IsMining||Time.time<actionCooldown)return;var s=equipment.Snapshot;float distance=Vector3.Distance(player.transform.position,transform.position);
             if(!s.wheelbarrowUnlocked)
             {
-                if(distance>2.5f||s.coins<unlockCost)return;s.coins-=unlockCost;s.wheelbarrowUnlocked=true;s.barrowPosition=transform.position;if(!equipment.Commit(s))return;
+                if(distance>2.5f)return;
+                // Same shared NOT ENOUGH CASH panel as every other purchase; its GET CASH button opens the store.
+                if(s.coins<unlockCost){Bulldozer.UI.QuarryGameUI.Instance?.ShowLowCash(unlockCost-s.coins);return;}s.coins-=unlockCost;s.wheelbarrowUnlocked=true;s.barrowPosition=transform.position;if(!equipment.Commit(s))return;
             }
             else if(!Pushing&&distance>2.5f){s.barrowPosition=dock;if(equipment.Commit(s))transform.position=dock;Refresh();return;}
             s=equipment.Snapshot;
@@ -175,10 +177,10 @@ namespace Bulldozer.Player
         void Refresh()
         {
             var s=equipment.Snapshot;bool near=Vector3.Distance(player.transform.position,transform.position)<2.5f;
-            actionButton.gameObject.SetActive(near||s.wheelbarrowUnlocked);actionButton.interactable=!player.InputBlocked&&(s.wheelbarrowUnlocked||s.coins>=unlockCost);
-            actionText.text=!s.wheelbarrowUnlocked?"UNLOCK CART  $"+unlockCost:Pushing?"PARK CART [F]":near?"USE CART [F]":"RECALL CART [F]";
+            actionButton.gameObject.SetActive(near||s.wheelbarrowUnlocked);actionButton.interactable=!player.InputBlocked;
+            actionText.text=!s.wheelbarrowUnlocked?"UNLOCK CART  $"+unlockCost:Pushing?"PARK CART":near?"USE CART":"RECALL CART";
             var items=Pushing?s.items:s.barrowItems;
-            counter.text=!s.wheelbarrowUnlocked?"QUARRY CADDY\n$"+unlockCost:"CADDY "+items.Length+"/12";
+            counter.text=!s.wheelbarrowUnlocked?"QUARRY CADDY\n$"+unlockCost:"CADDY "+items.Length+"/"+equipment.CartCapacity;
             counter.gameObject.SetActive(near&&!Pushing);
             if(Camera.main)counter.transform.rotation=Camera.main.transform.rotation;
             for(int i=0;i<loadSlots.Length;i++){loadSlots[i].gameObject.SetActive(i<items.Length);if(i>=items.Length)continue;loadSlots[i].GetComponent<MeshFilter>().sharedMesh=equipment.MeshForItem(items[i]);loadSlots[i].GetComponent<MeshRenderer>().sharedMaterial=stockMaterials[items[i]];}

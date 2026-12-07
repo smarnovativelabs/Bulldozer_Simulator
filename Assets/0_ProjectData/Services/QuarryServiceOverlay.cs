@@ -44,7 +44,7 @@ namespace Bulldozer.Services
             rewardRoot.transform.SetParent(canvasObject.transform, false);
             var rewardRect = (RectTransform)rewardRoot.transform; // Portrait: above the store sheet, clear of the joystick and cart button.
             rewardRect.anchorMin = rewardRect.anchorMax = new Vector2(.5f,1); rewardRect.anchoredPosition = new Vector2(0,-300);
-            rewardButton = MakeButton(rewardRoot.transform, "WATCH VIDEO", Vector2.zero, new Vector2(380,62), () => { QuarryOnlineServices.Instance?.WatchReward(); });
+            rewardButton = MakeButton(rewardRoot.transform, "WATCH VIDEO", Vector2.zero, new Vector2(380,62), () => { Bulldozer.UI.QuarryGameUI.Instance?.feedback.Play(); QuarryOnlineServices.Instance?.WatchReward(); });
             rewardText = rewardButton.GetComponentInChildren<Text>();
             gate.SetActive(false); purchaseRoot.SetActive(false); countdownRoot.SetActive(false); rewardRoot.SetActive(false);
             art = Resources.Load<QuarryOverlayArt>("QuarryOverlayArt");
@@ -153,7 +153,7 @@ namespace Bulldozer.Services
             var ui=Bulldozer.UI.QuarryGameUI.Instance;
             UpdateCountdown(countdown&&!blocked,countdown?Mathf.CeilToInt(online.AdCountdownSeconds):0,ui);
             rewardRoot.SetActive(!blocked&&ui&&ui.shopPage&&ui.shopPage.activeInHierarchy);
-            if(rewardRoot.activeSelf){StyleReward(ui);rewardButton.interactable=online&&online.RewardReady;string label=online&&online.RewardReady?"WATCH VIDEO  +$"+online.settings.rewardedCashAmount:"REWARD VIDEO LOADING";if(rewardLabel){if(rewardLabel.text!=label)rewardLabel.text=label;}else rewardText.text=label;}
+            if(rewardRoot.activeSelf){StyleReward(ui);rewardButton.interactable=online&&online.RewardReady;string label=online&&online.RewardReady?"WATCH AD   <color=#2A6B1E>+$"+online.settings.rewardedCashAmount+"</color>":"AD LOADING...";if(rewardLabel){if(rewardLabel.text!=label)rewardLabel.text=label;}else rewardText.text=label;}
             var store=QuarryStore.Instance;
             bool purchasing=store&&store.CheckoutPending;
             if(!purchasing){purchaseDismissed=false;purchaseStarted=Time.unscaledTime;}
@@ -161,6 +161,7 @@ namespace Bulldozer.Services
             if(purchaseRoot.activeSelf){bool slow=Time.unscaledTime-purchaseStarted>=30;purchaseText.text=slow?"Purchase is pending. You can continue playing; delivery will recover automatically.":"Contacting store...";if(purchaseLabel&&purchaseLabel.text!=purchaseText.text)purchaseLabel.text=purchaseText.text;dismissButton.gameObject.SetActive(slow);}
         }
         // Reuses the game font and amber button art once the gameplay UI exists; the legacy label stays as fallback.
+        RectTransform rewardIcon;
         void StyleReward(Bulldozer.UI.QuarryGameUI ui)
         {
             if(rewardLabel||!ui||!ui.cash)return;
@@ -168,8 +169,25 @@ namespace Bulldozer.Services
             if(art&&art.sprite){image.sprite=art.sprite;image.type=Image.Type.Sliced;image.pixelsPerUnitMultiplier=art.pixelsPerUnitMultiplier;image.color=Color.white;}
             var go=new GameObject("Label TMP",typeof(RectTransform),typeof(TMPro.TextMeshProUGUI));go.transform.SetParent(rewardButton.transform,false);
             var rect=(RectTransform)go.transform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
-            rewardLabel=go.GetComponent<TMPro.TextMeshProUGUI>();rewardLabel.font=ui.cash.font;rewardLabel.fontSharedMaterial=ui.cash.font.material;rewardLabel.fontSize=26;rewardLabel.alignment=TMPro.TextAlignmentOptions.Center;rewardLabel.color=new Color(.17f,.1f,.02f);rewardLabel.raycastTarget=false;
+            rewardLabel=go.GetComponent<TMPro.TextMeshProUGUI>();rewardLabel.font=ui.cash.font;rewardLabel.fontSharedMaterial=ui.cash.font.material;rewardLabel.fontSize=28;rewardLabel.alignment=TMPro.TextAlignmentOptions.Center;rewardLabel.color=new Color(.17f,.1f,.02f);rewardLabel.raycastTarget=false;
             rewardText.gameObject.SetActive(false);
+            // Lives inside the store sheet, in the row under the two offers, so it scales and animates with the sheet.
+            var buttonRect=(RectTransform)rewardButton.transform;
+            if(ui.shopPage)
+            {
+                var root=(RectTransform)rewardRoot.transform;root.SetParent(ui.shopPage.transform,false);
+                root.anchorMin=root.anchorMax=new Vector2(0,1);root.pivot=new Vector2(0,1);root.anchoredPosition=new Vector2(0,-290);root.sizeDelta=new Vector2(620,64);root.localScale=Vector3.one;
+                buttonRect.anchorMin=buttonRect.anchorMax=new Vector2(.5f,.5f);buttonRect.anchoredPosition=Vector2.zero;buttonRect.sizeDelta=new Vector2(620,64); // "Store status" sits under the button row in the scene (y -436), clear of this button.
+            }
+            // The play/video icon (same one as the ad countdown strip) marks this as a rewarded ad.
+            rect.offsetMin=new Vector2(84,0);rect.offsetMax=new Vector2(-20,0);
+            if(ui.adIcon)
+            {
+                var icon=new GameObject("Ad Icon",typeof(RectTransform),typeof(Image));icon.transform.SetParent(rewardButton.transform,false);
+                var r=(RectTransform)icon.transform;r.anchorMin=r.anchorMax=new Vector2(0,.5f);r.pivot=new Vector2(.5f,.5f);r.anchoredPosition=new Vector2(52,2);r.sizeDelta=new Vector2(46,50);
+                var img=icon.GetComponent<Image>();img.sprite=ui.adIcon;img.preserveAspect=true;img.color=new Color(.17f,.1f,.02f);img.raycastTarget=false;
+                rewardIcon=r;
+            }
         }
         // Ad warning in the game's own style: amber strip under the objective stack, "AD BREAK IN" plus a big
         // number that pops and ticks each second. Falls back to the legacy label before gameplay UI exists.
@@ -188,8 +206,10 @@ namespace Bulldozer.Services
             if(seconds==countdownShown)return;countdownShown=seconds;
             if(!countdownLabel){countdownText.text="Displaying ad in "+seconds+" seconds";return;}
             // One centred line, so the words and the number always sit together in the middle of their area.
-            countdownLabel.text="AD BREAK IN  <size=150%>"+seconds+"</size>";
+            // The big number drops by half its extra height, so its middle lines up with the middle of the words.
+            countdownLabel.text="AD BREAK IN  <size=150%><voffset=-0.11em>"+seconds+"</voffset></size>";
             var label=countdownLabel.rectTransform;label.DOKill(true);label.localScale=Vector3.one;
+            CentreCountdown();
             label.DOPunchScale(Vector3.one*.12f,.3f,6,.5f).SetUpdate(true).SetLink(countdownRoot);
             if(countdownIcon){var icon=countdownIcon.rectTransform;icon.DOKill(true);icon.localScale=Vector3.one;icon.DOPunchScale(Vector3.one*.3f,.3f,6,.5f).SetUpdate(true).SetLink(countdownRoot);}
             Bulldozer.UI.QuarryAudio.PlayUI(Bulldozer.UI.QuarryAudio.UiCue.Tick,1+(5-Mathf.Clamp(seconds,1,5))*.12f);
@@ -199,20 +219,28 @@ namespace Bulldozer.Services
         {
             if(countdownLabel||!ui||!ui.cash||!ui.notification)return;
             var rect=(RectTransform)countdownRoot.transform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,1);rect.pivot=new Vector2(.5f,1);
-            rect.anchoredPosition=new Vector2(0,-396);rect.sizeDelta=new Vector2(360,76);
+            // Centred, like the objective, bonus and notice rows above it.
+            rect.anchoredPosition=new Vector2(0,-436);rect.sizeDelta=new Vector2(360,76);
             var image=countdownRoot.GetComponent<Image>();var art=ui.notification.GetComponent<Image>();
             if(art&&art.sprite){image.sprite=art.sprite;image.type=Image.Type.Sliced;image.pixelsPerUnitMultiplier=art.pixelsPerUnitMultiplier;image.color=Color.white;}
             countdownText.gameObject.SetActive(false);
-            Vector2 textMin=new Vector2(.1f,0);
             if(ui.adIcon)
             {
-                // Play/video icon on the left marks this as an ad; the text centres in the space to its right.
+                // Play/video icon sits right before the words; CentreCountdown keeps icon + words centred as one group.
                 var go=new GameObject("Ad Icon",typeof(RectTransform),typeof(Image));go.transform.SetParent(countdownRoot.transform,false);
-                var r=(RectTransform)go.transform;r.anchorMin=r.anchorMax=new Vector2(0,.5f);r.pivot=new Vector2(.5f,.5f);r.anchoredPosition=new Vector2(58,0);r.sizeDelta=new Vector2(38,42);
+                var r=(RectTransform)go.transform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.sizeDelta=new Vector2(32,36);
                 countdownIcon=go.GetComponent<Image>();countdownIcon.sprite=ui.adIcon;countdownIcon.preserveAspect=true;countdownIcon.color=new Color(.17f,.1f,.02f);countdownIcon.raycastTarget=false;
-                textMin=new Vector2(.24f,0);
             }
-            countdownLabel=Tmp("Label",ui,textMin,new Vector2(.9f,1),30,TMPro.TextAlignmentOptions.Center);
+            countdownLabel=Tmp("Label",ui,new Vector2(.5f,.5f),new Vector2(.5f,.5f),30,TMPro.TextAlignmentOptions.CenterGeoAligned);
+            countdownLabel.enableAutoSizing=false;countdownLabel.rectTransform.sizeDelta=new Vector2(260,68);
+        }
+        // The strip sprite's visible plate is 7 px above the rect centre (its bottom rows are drop shadow).
+        // The words are centred on that plate by their glyph shapes; the play icon sits at the plate's left end, by the rivet.
+        const float PlateCentreY=7;
+        void CentreCountdown()
+        {
+            var label=countdownLabel.rectTransform;label.sizeDelta=new Vector2(260,60);label.anchoredPosition=new Vector2(0,PlateCentreY);
+            if(countdownIcon){var icon=countdownIcon.rectTransform;icon.anchorMin=icon.anchorMax=new Vector2(0,.5f);icon.sizeDelta=new Vector2(28,32);icon.anchoredPosition=new Vector2(54,PlateCentreY-5);} // the play sprite's art sits 5 px high in its frame
         }
         TMPro.TMP_Text Tmp(string name,Bulldozer.UI.QuarryGameUI ui,Vector2 min,Vector2 max,float size,TMPro.TextAlignmentOptions alignment)
         {

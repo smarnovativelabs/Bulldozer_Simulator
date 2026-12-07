@@ -125,7 +125,15 @@ namespace Bulldozer.Services
         void LoadReward() { if (maxReady && AdConsent && Online) MaxSdk.LoadRewardedAd(settings.RewardedId); }
         void InterstitialLoadFailed(string id, MaxSdkBase.ErrorInfo error) { if (id == settings.InterstitialId) interRetry = Time.realtimeSinceStartupAsDouble + 30; }
         void RewardLoadFailed(string id, MaxSdkBase.ErrorInfo error) { if (id == settings.RewardedId) rewardRetry = Time.realtimeSinceStartupAsDouble + 15; }
-        void ResetAdClock() { interstitialRemaining = settings ? Mathf.Max(30, settings.interstitialCooldown) : 120; countdown = -1; }
+        // Session-only clock: first ad at 90 s, later ads 120 s apart. The 5 s warning runs
+        // inside that time (85 s + 5 s, 115 s + 5 s) and the ad shows when it reaches zero.
+        bool firstInterstitialDone;
+        void ResetAdClock()
+        {
+            float total = !settings ? 120 : firstInterstitialDone ? settings.interstitialCooldown : settings.firstInterstitialDelay;
+            int warning = settings ? Mathf.Clamp(settings.interstitialWarningSeconds, 1, 10) : 5;
+            interstitialRemaining = Mathf.Max(0, total - warning); countdown = -1;
+        }
         bool GameplayMoment()
         {
             var ui = Bulldozer.UI.QuarryGameUI.Instance;
@@ -146,7 +154,7 @@ namespace Bulldozer.Services
         public void RoundBreak(Action proceed) => proceed?.Invoke();
         void InterstitialHidden(string id, MaxSdkBase.AdInfo info) { if (id == settings.InterstitialId) FinishInterstitial(true); }
         void InterstitialFailed(string id, MaxSdkBase.ErrorInfo error, MaxSdkBase.AdInfo info) { if (id == settings.InterstitialId) FinishInterstitial(false); }
-        void FinishInterstitial(bool shown) { adShowing = false; ResetAdClock(); if (!shown) interstitialRemaining = 10; LoadInterstitial(); }
+        void FinishInterstitial(bool shown) { adShowing = false; if (shown) firstInterstitialDone = true; ResetAdClock(); if (!shown) interstitialRemaining = 10; LoadInterstitial(); }
         public bool WatchReward()
         {
             if (!RewardReady || !(Bulldozer.UI.QuarryGameUI.Instance && Bulldozer.UI.QuarryGameUI.Instance.equipment)) return false;
