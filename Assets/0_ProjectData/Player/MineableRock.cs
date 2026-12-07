@@ -39,9 +39,9 @@ namespace Bulldozer.Player
         void Start()
         {
             var e=FindFirstObjectByType<MinerEquipment>();
-            if(e&&!Available(e.Snapshot)&&!requiresCopperRidge){gameObject.SetActive(false);return;}
-            if(e){int round=e.Snapshot.roundIndex;maxHealth=Persistence.ExcavationRules.Health(maxHealth,round,blockId,transform.position.z<4.1f||Mathf.Abs(transform.position.x)>7.4f);Health=maxHealth;
-                if(round==0&&e.Snapshot.shortFirstShift&&starterHealth>0)Health=maxHealth=starterHealth;
+            if(e&&!Available(e.State)&&!requiresCopperRidge){gameObject.SetActive(false);return;}
+            if(e){int round=e.State.roundIndex;maxHealth=Persistence.ExcavationRules.Health(maxHealth,round,blockId,transform.position.z<4.1f||Mathf.Abs(transform.position.x)>7.4f);Health=maxHealth;
+                if(round==0&&e.State.shortFirstShift&&starterHealth>0)Health=maxHealth=starterHealth;
                 if(Persistence.ExcavationRules.Tough(round,blockId,starterHealth)){Health=maxHealth=Persistence.ExcavationRules.ToughHealth(round);MakeTough();}
                 if(naturalBoulder&&round>0)rockRenderer.transform.Rotate(0,(round%4)*13,0,Space.Self);
                 if(e.IsBlockDepleted(blockId)){Health=0;Hide();}
@@ -56,13 +56,13 @@ namespace Bulldozer.Player
         void Hide(){HitCollider.enabled=false;foreach(var r in GetComponentsInChildren<Renderer>())r.enabled=false;}
         public bool TryHit(MinerEquipment collector,Vector3 point)
         {
-            if(Depleted||!collector||collector.UsingWheelbarrow||collector.MiningBlockedByCapacity||!Available(collector.Snapshot))return false;
+            if(Depleted||!collector||collector.UsingWheelbarrow||collector.MiningBlockedByCapacity||!Available(collector.State))return false;
             if(Health<=collector.Damage&&!collector.TryBreakIntoDrops(resourceType,blockId,transform.position,maxHealth>=6))return false;
             if(Health>collector.Damage&&!collector.SaveRockDamage(blockId,maxHealth-Health+collector.Damage))return false;
             Health=Mathf.Max(0,Health-collector.Damage);flash=.24f;
             if(!Depleted)impactTween?.Restart();
             // First tough rock each shift explains why it takes longer.
-            if(Tough&&!Depleted&&Health>collector.Damage*2&&toughHintRound!=collector.Snapshot.roundIndex){toughHintRound=collector.Snapshot.roundIndex;Bulldozer.Services.QuarryFunnel.Once("tough_rock_seen",collector.Snapshot.roundIndex);Bulldozer.UI.QuarryGameUI.Instance?.Notify("TOUGH ROCK! UPGRADE YOUR PICKAXE");}
+            if(Tough&&!Depleted&&Health>collector.Damage*2&&toughHintRound!=collector.State.roundIndex){toughHintRound=collector.State.roundIndex;Bulldozer.Services.QuarryFunnel.Once("tough_rock_seen",collector.State.roundIndex);Bulldozer.UI.QuarryGameUI.Instance?.Notify("TOUGH ROCK! UPGRADE YOUR PICKAXE");}
             RefreshCracks();
             Vector3 normal=collector.transform.position-HitCollider.bounds.center;normal.y=.15f;normal.Normalize();
             if(collector.drops)collector.drops.Impact(point,normal,Depleted,resourceType);

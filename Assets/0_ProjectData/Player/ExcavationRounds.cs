@@ -34,7 +34,7 @@ namespace Bulldozer.Player
         Tween panelTween,fadeTween,buttonPulse;
         Sequence rewardSequence;
         public bool Transitioning=>transitioning;
-        public long RoundNumber=>(long)equipment.Snapshot.roundIndex+1;
+        public long RoundNumber=>(long)equipment.State.roundIndex+1;
         public bool RewardCountFinished{get;private set;}
         public int DisplayedBonus{get;private set;}
         public int DisplayedCash{get;private set;}
@@ -54,13 +54,13 @@ namespace Bulldozer.Player
         void Update(){if(Time.unscaledTime>=nextPoll){nextPoll=Time.unscaledTime+.4f;Evaluate();}}
         public bool TryComplete()
         {
-            if(transitioning||!ExcavationRules.TryComplete(equipment.Snapshot,ids,out var next))return false;
+            if(transitioning||!ExcavationRules.TryComplete(equipment.State,ids,out var next))return false;
             return equipment.Commit(next);
         }
         public void Evaluate()
         {
             if(transitioning)return;
-            TryComplete();var s=equipment.Snapshot;
+            TryComplete();var s=equipment.State;
             int remaining=ids.Count(id=>System.Array.IndexOf(s.depletedBlocks,id)<0);
             if(roundFill)
             {
@@ -139,7 +139,7 @@ namespace Bulldozer.Player
         void SetCash(int value){DisplayedCash=value;if(cashText)cashText.text="CASH  $"+value;}
         public void NextRound()
         {
-            if(transitioning||!ExcavationRules.TryAdvance(equipment.Snapshot,ids,out var next))return;
+            if(transitioning||!ExcavationRules.TryAdvance(equipment.State,ids,out var next))return;
             // Durable round state is written before any visual transition or scene reload.
             if(!equipment.Commit(next)){summary.text="Could not save the next excavation. Please retry.\nYour current progress is unchanged.";return;}
             QuarryGameUI.Instance?.feedback.Play();transitioning=true;nextButton.interactable=false;player.ExcavationInputBlocked=true;fade.blocksRaycasts=true;

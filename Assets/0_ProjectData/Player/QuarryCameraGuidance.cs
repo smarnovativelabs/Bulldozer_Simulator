@@ -46,7 +46,7 @@ namespace Bulldozer.Player
             if(!cart)cart=FindFirstObjectByType<QuarryWheelbarrow>();
             follow=guide.player.followCamera;
             output=follow?follow.GetComponent<Camera>():null;
-            introPending=output&&(guide.equipment.Snapshot.guidanceSeenMask&PlayerIntro)==0;
+            introPending=output&&(guide.equipment.State.guidanceSeenMask&PlayerIntro)==0;
             guide.player.IntroInputBlocked=introPending;
             readyAt=Time.unscaledTime+2;
             if(introPending)PrepareIntro();
@@ -92,11 +92,10 @@ namespace Bulldozer.Player
             if(Time.unscaledTime<readyAt||Time.unscaledTime<nextPoll)return;
             nextPoll=Time.unscaledTime+.2f;
             if(!guide||!output||guide.player.InputBlocked||guide.player.IsMining||guide.player.Speed>.15f||guide.equipment.UsingWheelbarrow)return;
-            var s=guide.equipment.Snapshot;
+            var s=guide.equipment.State;
             if(!s.firstRefineryDeposit&&guide.equipment.IsFull)
                 TryShow(Refinery,guide.production.inputZone.transform.position,"REFINERY INPUT","Drop your ore here to refine it.");
-            else if(s.wheelbarrowUnlocked&&cart)
-                TryShow(Wheelbarrow,cart.transform.position,"YOUR WHEELBARROW","Carries 12 ore. Park it when you want to mine.");
+            // No camera cue for the parked cart: it pulled the camera next to the player the first time the cart was left.
             // The player has experienced mining and at least one unloading trip before this optional suggestion.
             if(!Playing&&s.firstRefineryDeposit&&s.taskRocks>=2&&s.damageLevel==0&&s.coins>=guide.equipment.DamageCost&&guide.upgrades)
                 TryShow(Workbench,guide.upgrades.zone.transform.position,"PICKAXE UPGRADES","Tap UPGRADE anytime. A better pickaxe breaks rocks faster.");
@@ -108,7 +107,7 @@ namespace Bulldozer.Player
             home.transform.SetPositionAndRotation(homePosition,homeRotation);
             home.Lens=focus.Lens=LensSettings.FromCamera(output);
             var bounds=new Bounds(guide.player.transform.position,Vector3.zero);
-            var state=guide.equipment.Snapshot;
+            var state=guide.equipment.State;
             foreach(var rock in FindObjectsByType<MineableRock>(FindObjectsSortMode.None))
                 if(rock.Available(state))bounds.Encapsulate(rock.transform.position);
             if(guide.production)
@@ -172,7 +171,7 @@ namespace Bulldozer.Player
         {
             if(!isActiveAndEnabled||Playing||introPrepared||!output||!guide||guide.player.InputBlocked||ModalOpen||
                 (cue!=Refinery&&cue!=Workbench&&cue!=Wheelbarrow&&cue!=PlayerIntro))return false;
-            var state=guide.equipment.Snapshot;
+            var state=guide.equipment.State;
             if((state.guidanceSeenMask&cue)!=0)return false;
             if(cue==PlayerIntro)
             {

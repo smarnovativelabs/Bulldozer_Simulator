@@ -41,12 +41,12 @@ namespace Bulldozer.Player
         {
             if(Time.unscaledTime>=poll){poll=Time.unscaledTime+.25f;Refresh();}
             // The shift condition is announced once per round instead of occupying the HUD.
-            if(!announced&&Time.timeSinceLevelLoad>1.5f){var ui=Bulldozer.UI.QuarryGameUI.Instance;if(ui){announced=true;ui.Notify(Shift(equipment.Snapshot));}}
+            if(!announced&&Time.timeSinceLevelLoad>1.5f){var ui=Bulldozer.UI.QuarryGameUI.Instance;if(ui){announced=true;ui.Notify(Shift(equipment.State));}}
         }
         static string Shift(MiningSnapshot s)=>s.roundIndex==0&&s.damageLevel>0?"FIRST SHIFT: upgrades carry into every round":QuarryBalance.Shift(s.roundIndex);
         public void Refresh()
         {
-            var s=equipment.Snapshot;
+            var s=equipment.State;
             if(lastRound!=s.roundIndex){previousMask=s.taskClaimedMask;previousContract=s.contractClaimed;lastRound=s.roundIndex;celebrateUntil=0;}
             int earned=0;
             for(int i=0;i<3;i++)if((s.taskClaimedMask&(1<<i))!=0&&(previousMask&(1<<i))==0)earned+=OptionalTaskRules.Reward(s.roundIndex,i);

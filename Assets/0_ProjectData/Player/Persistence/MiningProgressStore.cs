@@ -78,6 +78,8 @@ namespace Bulldozer.Player.Persistence
             if(!future&&Read(path+".bak",out data,out _)){Current=data;RecoveredBackup=true;return;}
             writable=false;Error=future?"Save belongs to a newer game version":"Save could not be read; original files preserved";
         }
+        // Refinery input, output and loading pad have no gameplay cap; this only rejects a corrupt save.
+        const int StationLimit=100000;
         static bool Valid(MiningSnapshot s)
         {
             return s!=null && s.format=="bulldozer-mining" && s.version==MiningSnapshot.CurrentVersion && s.roundIndex>=0 && s.cargo>=0 && s.cargo<=100000 && s.coins>=0
@@ -95,10 +97,10 @@ namespace Bulldozer.Player.Persistence
                 && s.cartLevel>=0 && s.cartLevel<=QuarryBalance.CartMaxLevel
                 && s.barrowItems!=null && s.barrowItems.Length<=QuarryBalance.CartCapacity(s.cartLevel) && s.barrowItems.All(MiningResources.Valid) && Finite(s.barrowPosition)
                 && (!s.usingWheelbarrow || s.wheelbarrowUnlocked&&s.items.Length<=QuarryBalance.CartCapacity(s.cartLevel))
-                && s.refineryInput!=null && s.refineryInput.Length<=100 && s.refineryInput.All(i=>i>=0&&i<6)
-                && s.refineryOutput!=null && s.refineryOutput.Length<=100 && s.refineryOutput.All(i=>i>=6&&i<12)
+                && s.refineryInput!=null && s.refineryInput.Length<=StationLimit && s.refineryInput.All(i=>i>=0&&i<6)
+                && s.refineryOutput!=null && s.refineryOutput.Length<=StationLimit && s.refineryOutput.All(i=>i>=6&&i<12)
                 && s.truckItems!=null && s.truckItems.Length<=5 && s.truckItems.All(i=>i>=6&&i<12)
-                && s.loadingQueue!=null && s.loadingQueue.Length<=100 && s.loadingQueue.All(i=>i>=6&&i<12)
+                && s.loadingQueue!=null && s.loadingQueue.Length<=StationLimit && s.loadingQueue.All(i=>i>=6&&i<12)
                 && s.depletedBlocks!=null && s.groundDrops!=null && s.groundDrops.Length<=OreDropSystem.PoolSize
                 && s.damagedBlocks!=null && s.damagedBlocks.All(d=>d!=null&&!string.IsNullOrWhiteSpace(d.id)&&d.damage>0&&Array.IndexOf(s.depletedBlocks,d.id)<0)
                 && s.damagedBlocks.Select(d=>d.id).Distinct().Count()==s.damagedBlocks.Length

@@ -127,34 +127,55 @@ namespace Bulldozer.Services
         void RewardLoadFailed(string id, MaxSdkBase.ErrorInfo error) { if (id == settings.RewardedId) rewardRetry = Time.realtimeSinceStartupAsDouble + 15; }
         // Session-only clock: first ad at 90 s, later ads 120 s apart. The 5 s warning runs
         // inside that time (85 s + 5 s, 115 s + 5 s) and the ad shows when it reaches zero.
-        bool firstInterstitialDone;
-        void ResetAdClock()
+        bool firstInterstitialDone, adDue;
+        void ResetAdClock(bool fullCooldown = false)
         {
-            float total = !settings ? 120 : firstInterstitialDone ? settings.interstitialCooldown : settings.firstInterstitialDelay;
+            float total = !settings ? 120 : firstInterstitialDone || fullCooldown ? settings.interstitialCooldown : settings.firstInterstitialDelay;
             int warning = settings ? Mathf.Clamp(settings.interstitialWarningSeconds, 1, 10) : 5;
-            interstitialRemaining = Mathf.Max(0, total - warning); countdown = -1;
+            interstitialRemaining = Mathf.Max(0, total - warning); countdown = -1; adDue = false;
         }
         bool GameplayMoment()
         {
             var ui = Bulldozer.UI.QuarryGameUI.Instance;
             return Online && !paused && Application.isFocused && Time.timeScale > 0 && ui && ui.player && !ui.player.InputBlocked && !(QuarryStore.Instance && QuarryStore.Instance.Busy);
         }
+        // The warning starts only during active play and only for an ad that is already loaded.
+        // Once started it always runs to zero: panels, hints and mining never cancel or restart it.
+        // It only holds while the whole game is frozen (app in background, connection gate, another ad on screen).
         void TickInterstitial()
         {
-            if (!maxReady || !ForcedAdsAllowed || adShowing || rewardToken != null || !GameplayMoment()) { countdown = -1; return; }
+            if (!maxReady || !ForcedAdsAllowed) { countdown = -1; adDue = false; return; }
+            if (adShowing) return;
+            bool frozen = paused || !Application.isFocused || QuarryServiceOverlay.ConnectionBlocked;
+            if (countdown > 0)
+            {
+                if (frozen) return;
+                countdown -= Time.unscaledDeltaTime;
+                if (countdown > 0) return;
+                countdown = -1; adDue = true;
+            }
+            if (adDue)
+            {
+                // A rewarded ad or store checkout in progress finishes first; no second warning is shown.
+                if (frozen || rewardToken != null || (QuarryStore.Instance && QuarryStore.Instance.Busy)) return;
+                adDue = false;
+                // The loaded ad expired during the warning: skip this break, next one after a full cooldown.
+                if (!MaxSdk.IsInterstitialReady(settings.InterstitialId)) { FinishInterstitial(false); return; }
+                adShowing = true; adDeadline = Time.realtimeSinceStartupAsDouble + 180;
+                try { MaxSdk.ShowInterstitial(settings.InterstitialId, "active_gameplay"); } catch { FinishInterstitial(false); }
+                return;
+            }
+            if (rewardToken != null || !GameplayMoment()) return;
             if (interstitialRemaining > 0) { interstitialRemaining -= Mathf.Min(Time.unscaledDeltaTime, .25f); return; }
-            if (!MaxSdk.IsInterstitialReady(settings.InterstitialId)) { countdown = -1; return; }
-            if (countdown < 0) countdown = Mathf.Clamp(settings.interstitialWarningSeconds, 1, 10);
-            countdown -= Time.unscaledDeltaTime;
-            if (countdown > 0) return;
-            countdown = -1; adShowing = true; adDeadline = Time.realtimeSinceStartupAsDouble + 180;
-            try { MaxSdk.ShowInterstitial(settings.InterstitialId, "active_gameplay"); } catch { FinishInterstitial(false); }
+            if (!MaxSdk.IsInterstitialReady(settings.InterstitialId)) return;
+            countdown = Mathf.Clamp(settings.interstitialWarningSeconds, 1, 10);
         }
         // Automatic active-play timing owns interstitials. Round transitions must always continue.
         public void RoundBreak(Action proceed) => proceed?.Invoke();
         void InterstitialHidden(string id, MaxSdkBase.AdInfo info) { if (id == settings.InterstitialId) FinishInterstitial(true); }
         void InterstitialFailed(string id, MaxSdkBase.ErrorInfo error, MaxSdkBase.AdInfo info) { if (id == settings.InterstitialId) FinishInterstitial(false); }
-        void FinishInterstitial(bool shown) { adShowing = false; if (shown) firstInterstitialDone = true; ResetAdClock(); if (!shown) interstitialRemaining = 10; LoadInterstitial(); }
+        // A failed or skipped ad waits a full cooldown; it no longer re-warns 10 s later.
+        void FinishInterstitial(bool shown) { adShowing = false; if (shown) firstInterstitialDone = true; ResetAdClock(!shown); LoadInterstitial(); }
         public bool WatchReward()
         {
             if (!RewardReady || !(Bulldozer.UI.QuarryGameUI.Instance && Bulldozer.UI.QuarryGameUI.Instance.equipment)) return false;
@@ -207,8 +228,7 @@ namespace Bulldozer.Services
             if (adShowing && !paused && Application.isFocused && now >= adDeadline) { if (rewardToken != null) FinishReward(); else FinishInterstitial(false); }
             TickInterstitial();
         }
-        void OnApplicationPause(bool value) { paused = value; countdown = -1; if (value) PersistTelemetry(); else { telemetryRetry = 0; ReconnectTenjin(); } }
-        void OnApplicationFocus(bool focus) { if (!focus) countdown = -1; }
+        void OnApplicationPause(bool value) { paused = value; if (value) PersistTelemetry(); else { telemetryRetry = 0; ReconnectTenjin(); } }
         void OnDestroy()
         {
             PersistTelemetry();

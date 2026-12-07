@@ -18,7 +18,9 @@ namespace Bulldozer.Player
         [SerializeField] int cargoCount;
         Vector3[] slotPositions;
         MiningProgressStore progress;
+        // Snapshot is a writable copy for Commit and costs a JSON round-trip. State is the live save, for reading only: never change it.
         public MiningSnapshot Snapshot=>progress.Current.Copy();
+        public MiningSnapshot State=>progress.Current;
         public int CargoCount=>cargoCount;
         public int RefineryInputCount=>progress.Current.refineryInput.Length;
         public int RefineryOutputCount=>progress.Current.refineryOutput.Length;
@@ -127,8 +129,10 @@ namespace Bulldozer.Player
         public bool SaveRefiningProgress(float seconds)
         {
             if(progress==null)return false;
-            var next=Snapshot;next.refiningSeconds=next.refineryInput.Length>0?seconds:0;
-            if(Mathf.Abs(next.refiningSeconds-progress.Current.refiningSeconds)<.001f)return true;
+            // Called every half second: copy the save only when the value really changes.
+            float value=progress.Current.refineryInput.Length>0?seconds:0;
+            if(Mathf.Abs(value-progress.Current.refiningSeconds)<.001f)return true;
+            var next=Snapshot;next.refiningSeconds=value;
             return progress.TryCommit(next);
         }
         public bool TryBreakIntoDrops(int item,string blockId,Vector3 center,bool tough=false)

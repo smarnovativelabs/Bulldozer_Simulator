@@ -165,7 +165,7 @@ namespace Bulldozer.UI {
   }
   static bool CanAfford(int level,int limit,int cost,int cash)=>level<limit&&cash>=cost;
   void RefreshInventory(){
-   var s=equipment.Snapshot;Array.Clear(inventoryTotals,0,inventoryTotals.Length);int count=0;
+   var s=equipment.State;Array.Clear(inventoryTotals,0,inventoryTotals.Length);int count=0;
    void Count(int[] items){foreach(int id in items)if(id>=0&&id<inventoryTotals.Length){inventoryTotals[id]++;count++;}}
    if(storage==0)Count(s.items);else if(storage==1){Count(s.backpackItems);Count(s.barrowItems);}else if(storage==2){Count(s.refineryInput);Count(s.refineryOutput);}else{Count(s.loadingQueue);Count(s.truckItems);}
    string name=storage==0?(equipment.UsingWheelbarrow?"CART":"BACKPACK"):storage==1?"PARKED STORAGE":storage==2?"REFINERY":"LOADING & TRUCK";

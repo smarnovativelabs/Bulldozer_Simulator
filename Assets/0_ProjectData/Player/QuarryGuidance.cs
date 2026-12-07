@@ -96,7 +96,7 @@ namespace Bulldozer.Player
         {
             if(!equipment||rocks==null||cameraHint)return;
             for(int i=0;i<rocks.Length;i++)if(rocks[i]&&rockObstacles[i])rockObstacles[i].enabled=!rocks[i].Depleted;
-            var s=equipment.Snapshot;int raw=0,refined=0;foreach(int id in s.items){if(MiningResources.Refined(id))refined++;else raw++;}
+            var s=equipment.State;int raw=0,refined=0;foreach(int id in s.items){if(MiningResources.Refined(id))refined++;else raw++;}
             int carried=s.items.Length+s.backpackItems.Length+s.barrowItems.Length;
             if(s.depletedBlocks.Length>prevDepleted)MarkLearned("mine");
             if(s.groundDrops.Length<prevDrops&&carried>prevCarried)MarkLearned("pickup");

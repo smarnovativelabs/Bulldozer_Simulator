@@ -74,10 +74,20 @@ namespace Bulldozer.Player
         // Animation events open only the downward/forward strike portion of each clip.
         public void BeginMiningContact(){if(controller.IsMining)contactOpen=true;}
         public void EndMiningContact(){contactOpen=false;}
+        int labelKey;
         void LateUpdate()
         {
-            if(cargoLabel)cargoLabel.text=$"{(equipment.UsingWheelbarrow?"CART":"CARGO")} {equipment.CargoCount}/{equipment.Capacity}  |  CASH ${equipment.Cash}  |  {(!string.IsNullOrEmpty(equipment.SaveError)?"SAVE FAILED - progress unchanged":equipment.IsFull?"RACK FULL - REFINING / SELL":Status)}";
-            if(cargoLabel&&guidanceOwnsInstructions)cargoLabel.text=$"CASH ${equipment.Cash}"+(!string.IsNullOrEmpty(equipment.SaveError)?"  |  SAVE FAILED - progress unchanged":"");
+            // Rebuild the label strings only when something shown in them changed: building them every frame was the game's largest per-frame garbage.
+            if(cargoLabel)
+            {
+                int key=System.HashCode.Combine(equipment.UsingWheelbarrow,equipment.CargoCount,equipment.Capacity,equipment.Cash,equipment.SaveError,Status,guidanceOwnsInstructions);
+                if(key!=labelKey)
+                {
+                    labelKey=key;
+                    cargoLabel.text=guidanceOwnsInstructions?$"CASH ${equipment.Cash}"+(!string.IsNullOrEmpty(equipment.SaveError)?"  |  SAVE FAILED - progress unchanged":"")
+                        :$"{(equipment.UsingWheelbarrow?"CART":"CARGO")} {equipment.CargoCount}/{equipment.Capacity}  |  CASH ${equipment.Cash}  |  {(!string.IsNullOrEmpty(equipment.SaveError)?"SAVE FAILED - progress unchanged":equipment.IsFull?"RACK FULL - REFINING / SELL":Status)}";
+                }
+            }
             if(headProbes==null || headProbes.Length==0)return;
             if(previous==null || previous.Length!=headProbes.Length)previous=new Vector3[headProbes.Length];
             bool active=controller.IsMining && equipment.PickaxeVisible && !controller.InputBlocked && controller.Grounded;

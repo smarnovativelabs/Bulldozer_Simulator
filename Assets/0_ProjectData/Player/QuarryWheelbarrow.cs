@@ -71,7 +71,9 @@ namespace Bulldozer.Player
         {
             if(Keyboard.current!=null&&Keyboard.current.fKey.wasPressedThisFrame)Interact();
             if(Time.time>=poll){poll=Time.time+.2f;Refresh();}
-            if(Pushing&&Time.time>=saveAt){saveAt=Time.time+2;var s=equipment.Snapshot;s.barrowPosition=transform.position;equipment.Commit(s);}
+            if(Pushing&&Time.time>=saveAt){saveAt=Time.time+2;
+                // Standing still while pushing writes nothing: the save copy and disk write only run after real movement.
+                if((equipment.State.barrowPosition-transform.position).sqrMagnitude>.01f){var s=equipment.Snapshot;s.barrowPosition=transform.position;equipment.Commit(s);}}
         }
         void LateUpdate()
         {
@@ -176,7 +178,7 @@ namespace Bulldozer.Player
         }
         void Refresh()
         {
-            var s=equipment.Snapshot;bool near=Vector3.Distance(player.transform.position,transform.position)<2.5f;
+            var s=equipment.State;bool near=Vector3.Distance(player.transform.position,transform.position)<2.5f;
             actionButton.gameObject.SetActive(near||s.wheelbarrowUnlocked);actionButton.interactable=!player.InputBlocked;
             actionText.text=!s.wheelbarrowUnlocked?"UNLOCK CART  $"+unlockCost:Pushing?"PARK CART":near?"USE CART":"RECALL CART";
             var items=Pushing?s.items:s.barrowItems;

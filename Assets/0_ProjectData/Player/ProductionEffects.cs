@@ -43,7 +43,7 @@ namespace Bulldozer.Player
         public void Finished(int id){Fly(id,mouth.position,tray.position);if(completionSparks)completionSparks.Emit(6);}
         void Update()
         {
-            bool processing=equipment&&equipment.RefineryInputCount>0&&equipment.RefineryOutputCount<100;
+            bool processing=equipment&&equipment.RefineryInputCount>0;
             foreach(var system in smoke)if(system){var emission=system.emission;emission.enabled=processing;}
             ActiveFlights=0;
             foreach(var f in flights)

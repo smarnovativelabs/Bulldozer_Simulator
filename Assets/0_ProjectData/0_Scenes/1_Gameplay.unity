@@ -24443,8 +24443,8 @@ MonoBehaviour:
 
     REFINERY'
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: bffac54882bfb7446aed2788d95133af, type: 2}
+  m_sharedMaterial: {fileID: 2050681743207674731, guid: bffac54882bfb7446aed2788d95133af, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -24541,7 +24541,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  - {fileID: 2050681743207674731, guid: bffac54882bfb7446aed2788d95133af, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -26574,8 +26574,8 @@ MonoBehaviour:
 
     REFINERY'
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: bffac54882bfb7446aed2788d95133af, type: 2}
+  m_sharedMaterial: {fileID: 2050681743207674731, guid: bffac54882bfb7446aed2788d95133af, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -26672,7 +26672,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  - {fileID: 2050681743207674731, guid: bffac54882bfb7446aed2788d95133af, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -39149,7 +39149,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 12, y: 2}
+  m_AnchoredPosition: {x: 20, y: 3}
   m_SizeDelta: {x: 42, y: 36}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!114 &627248815
@@ -55629,8 +55629,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -25, y: 6}
-  m_SizeDelta: {x: -174, y: -20}
+  m_AnchoredPosition: {x: -24, y: 7}
+  m_SizeDelta: {x: -180, y: -26}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &974761622
 MonoBehaviour:
@@ -56666,8 +56666,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 0}
-  m_AnchoredPosition: {x: -25, y: 8}
-  m_SizeDelta: {x: -174, y: 8}
+  m_AnchoredPosition: {x: -24, y: 11}
+  m_SizeDelta: {x: -180, y: 8}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!114 &1006171012
 MonoBehaviour:
@@ -58604,8 +58604,8 @@ MonoBehaviour:
 
     OPENS AFTER SHIFT 3'
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: bffac54882bfb7446aed2788d95133af, type: 2}
+  m_sharedMaterial: {fileID: 2050681743207674731, guid: bffac54882bfb7446aed2788d95133af, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -58702,7 +58702,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  - {fileID: 2050681743207674731, guid: bffac54882bfb7446aed2788d95133af, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -62798,7 +62798,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
   m_AnchoredPosition: {x: 0, y: -8}
-  m_SizeDelta: {x: 470, y: 54}
+  m_SizeDelta: {x: 470, y: 66}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &1142621600
 MonoBehaviour:
@@ -70353,6 +70353,10 @@ MonoBehaviour:
   queuePeer: {fileID: 1232329824}
   queueBay: {x: 4, y: 0, z: -6.2}
   queueGap: 5
+  queueSpeed: 16
+  departTopSpeed: 24
+  departAcceleration: 20
+  loadSettleSeconds: 0.4
   wheels:
   - {fileID: 1018381983}
   - {fileID: 1983042430}
@@ -72247,6 +72251,10 @@ MonoBehaviour:
   queuePeer: {fileID: 1197707456}
   queueBay: {x: 4, y: 0, z: -6.2}
   queueGap: 5
+  queueSpeed: 16
+  departTopSpeed: 24
+  departAcceleration: 20
+  loadSettleSeconds: 0.4
   wheels:
   - {fileID: 877124342}
   - {fileID: 877124341}
@@ -93097,7 +93105,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: -10, y: 0}
+  m_AnchoredPosition: {x: -20, y: 4}
   m_SizeDelta: {x: 92, y: 38}
   m_Pivot: {x: 1, y: 0.5}
 --- !u!114 &1718313832

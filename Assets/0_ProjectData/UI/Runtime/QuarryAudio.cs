@@ -64,7 +64,7 @@ namespace Bulldozer.UI
             if(paused){foreach(var machine in machines)if(machine.isPlaying)machine.Stop();stepDistance=0;return;}
             if(player.Grounded&&!player.IsMining&&!player.InputBlocked&&player.Speed>.2f){stepDistance+=player.Speed*Time.deltaTime;if(stepDistance>.95f){stepDistance=0;if(footsteps!=null&&footsteps.Length>0)Emit(footsteps[stepIndex++%footsteps.Length],player.transform.position,.22f,false);}}else stepDistance=0;
             if(!production)return;
-            Loop(0,equipment.RefineryInputCount>0&&equipment.RefineryOutputCount<100,production.inputStack.position,.13f,1);
+            Loop(0,equipment.RefineryInputCount>0,production.inputStack.position,.13f,1);
             Truck(1,production.delivery);Truck(2,production.secondDelivery);
         }
         void Truck(int index,TruckDelivery truck)

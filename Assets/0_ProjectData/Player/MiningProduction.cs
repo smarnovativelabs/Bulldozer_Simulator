@@ -78,9 +78,9 @@ namespace Bulldozer.Player
         void Update()
         {
             if(!equipment)return;
-            if(equipment.RefineryInputCount>0&&equipment.RefineryOutputCount<100&&Time.time>=inputReady)
+            if(equipment.RefineryInputCount>0&&Time.time>=inputReady)
             {
-                if(!feeding){feeding=true;if(effects)effects.Fly(equipment.Snapshot.refineryInput[0],inputStack.position,effects.hopper.position,null,FeedSeconds);Refresh();}
+                if(!feeding){feeding=true;if(effects)effects.Fly(equipment.State.refineryInput[0],inputStack.position,effects.hopper.position,null,FeedSeconds);Refresh();}
                 processing+=Time.deltaTime;
                 // Feed flight precedes the processing countdown.
                 if(processing>=ProcessingSeconds+FeedSeconds&&ProcessOne()){processing=0;feeding=false;}
@@ -109,8 +109,9 @@ namespace Bulldozer.Player
         }
         public bool DepositRaw()
         {
+            // Polled while standing in the zone: check the live save before paying for a copy.
+            var live=equipment.State;if(Array.FindIndex(live.items,id=>!MiningResources.Refined(id))<0)return false;
             var s=equipment.Snapshot;int i=Array.FindIndex(s.items,id=>!MiningResources.Refined(id));
-            if(i<0||s.refineryInput.Length>=100)return false;
             bool empty=s.refineryInput.Length==0;int id=s.items[i];s.refineryInput=s.refineryInput.Append(id).ToArray();s.items=s.items.Where((_,n)=>n!=i).ToArray();
             s.firstRefineryDeposit=true; // Same durable transaction: a failed deposit cannot unlock mining.
             if(!equipment.Commit(s))return false;Bulldozer.Services.QuarryFunnel.Once("05_first_refine_drop");
@@ -121,7 +122,7 @@ namespace Bulldozer.Player
         }
         public bool ProcessOne()
         {
-            var s=equipment.Snapshot;if(s.refineryInput.Length==0||s.refineryOutput.Length>=100)return false;
+            var s=equipment.Snapshot;if(s.refineryInput.Length==0)return false;
             int id=s.refineryInput[0]+6;s.refineryOutput=s.refineryOutput.Append(id).ToArray();s.refineryInput=s.refineryInput.Skip(1).ToArray();
             OptionalTaskRules.Refined(s);
             s.refiningSeconds=0;
@@ -134,7 +135,7 @@ namespace Bulldozer.Player
         void OnDisable(){if(equipment)equipment.SaveRefiningProgress(processing);}
         public bool CollectOutput()
         {
-            var s=equipment.Snapshot;if(equipment.IsFull||s.refineryOutput.Length==0)return false;
+            if(equipment.IsFull||equipment.State.refineryOutput.Length==0)return false;var s=equipment.Snapshot;
             int id=s.refineryOutput[0];s.items=s.items.Append(id).ToArray();s.refineryOutput=s.refineryOutput.Skip(1).ToArray();
             if(!equipment.Commit(s))return false;QuarryGuidance.MarkLearned("collect");if(effects)effects.Fly(id,effects.tray.position,equipment.cargoRoot.position,equipment.cargoRoot,HandOffFlightSeconds);
             Bulldozer.UI.QuarryAudio.Play(Bulldozer.UI.QuarryAudio.Cue.Pickup,outputStack.position);Bulldozer.Services.QuarryFunnel.Once("06_first_collect");StatusOnce("collect","Finished stone collected - take it to LOADING");return true;
@@ -142,8 +143,8 @@ namespace Bulldozer.Player
         // The ground buffer accepts goods even when both vehicles are travelling.
         public bool LoadTruck()
         {
+            var live=equipment.State;if(Array.FindIndex(live.items,MiningResources.Refined)<0)return false;
             var s=equipment.Snapshot;int i=Array.FindIndex(s.items,MiningResources.Refined);
-            if(i<0||s.loadingQueue.Length>=100)return false;
             bool empty=s.loadingQueue.Length==0;int id=s.items[i];s.loadingQueue=s.loadingQueue.Append(id).ToArray();s.items=s.items.Where((_,n)=>n!=i).ToArray();
             if(!equipment.Commit(s))return false;QuarryGuidance.MarkLearned("load");if(empty)loadingReady=Time.time+StartDelay;
             if(effects)effects.Fly(id,equipment.cargoRoot.position,loadingStack.position,null,HandOffFlightSeconds);
@@ -151,12 +152,13 @@ namespace Bulldozer.Player
         }
         public bool TransferToTruck()
         {
-            var s=equipment.Snapshot;if(s.loadingQueue.Length==0)return false;
+            var live=equipment.State;if(live.loadingQueue.Length==0)return false;
             if(ActiveTruck&&ActiveTruck.IsBusy)
             {
-                int other=1-activeTruck;if(s.truckItems.Length>0||!Truck(other)||Truck(other).IsBusy)return false;activeTruck=other;
+                int other=1-activeTruck;if(live.truckItems.Length>0||!Truck(other)||Truck(other).IsBusy)return false;activeTruck=other;
             }
             var truck=ActiveTruck;if(!truck||truck.IsBusy)return false;
+            var s=equipment.Snapshot;
             int id=s.loadingQueue[0];s.loadingQueue=s.loadingQueue.Skip(1).ToArray();s.truckItems=s.truckItems.Append(id).ToArray();
             int capacity=TruckCapacity;bool complete=s.truckItems.Length>=capacity;int payment=0;bool bonus=false;var loaded=s.truckItems;
             if(complete)
@@ -208,13 +210,14 @@ namespace Bulldozer.Player
         public bool TryDispatchFinalLoad()
         {
             if(!equipment||quarryBlockIds==null||quarryBlockIds.Length==0)return false;
-            var s=equipment.Snapshot;var truck=ActiveTruck;
+            var s=equipment.State;var truck=ActiveTruck;
             if(!truck||truck.IsBusy||s.truckItems.Length==0||s.items.Length>0||s.backpackItems.Length>0||s.barrowItems.Length>0||s.groundDrops.Length>0||s.refineryInput.Length>0||s.refineryOutput.Length>0||s.loadingQueue.Length>0)return false;
             if(!quarryBlockIds.All(id=>Array.IndexOf(s.depletedBlocks,id)>=0))return false;
             bool bonus=(s.trucksCompleted+1)%3==0;
             int payment=QuarryBalance.DeliveryValue(s.truckItems,s.roundIndex)+(bonus?30:0);
             if(s.coins>int.MaxValue-payment||s.trucksCompleted==int.MaxValue)return false;
             var loaded=s.truckItems;int capacity=TruckCapacity;
+            s=equipment.Snapshot; // Checks above read the live save; the copy is taken only for a real dispatch.
             s.coins+=payment;s.trucksCompleted++;s.truckItems=Array.Empty<int>();
             OptionalTaskRules.Delivered(s);
             QuarryProgressionRules.Delivered(s,loaded);
@@ -228,11 +231,11 @@ namespace Bulldozer.Player
         }
         void Refresh()
         {
-            var s=equipment.Snapshot;
+            var s=equipment.State;
             inputLabel.text="REFINE\n"+s.refineryInput.Length+" RAW";
             outputLabel.text="COLLECT\n"+s.refineryOutput.Length+" READY";
             truckLabel.text="LOAD\n"+s.loadingQueue.Length+" QUEUED";
-            if(refineryTimer)refineryTimer.text=s.refineryOutput.Length>=100?"OUTPUT FULL":s.refineryInput.Length==0?"ADD STONE":!feeding||processing<FeedSeconds?"FEEDING":MiningResources.Names[s.refineryInput[0]].ToUpperInvariant()+"\n"+ProcessingRemaining.ToString("0.0")+"s";
+            if(refineryTimer)refineryTimer.text=s.refineryInput.Length==0?"ADD STONE":!feeding||processing<FeedSeconds?"FEEDING":MiningResources.Names[s.refineryInput[0]].ToUpperInvariant()+"\n"+ProcessingRemaining.ToString("0.0")+"s";
             if(orderLabel)orderLabel.text="DELIVERY BONUS "+(s.trucksCompleted%3)+"/3\n3 DELIVERIES = +$30";
             Stack(inputStack,feeding?s.refineryInput.Skip(1).ToArray():s.refineryInput,ref shownInput);
             Stack(outputStack,s.refineryOutput,ref shownOutput);Stack(loadingStack,s.loadingQueue,ref shownLoading);

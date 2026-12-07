@@ -29,8 +29,10 @@ namespace Bulldozer.Services
         string removeId, cashId;
         string activeProduct, activeTransaction;
         int cashAmount;
-        MinerEquipment Equipment => FindFirstObjectByType<MinerEquipment>();
-        public bool AdsRemoved => Equipment && Equipment.Snapshot.removeAds;
+        MinerEquipment equipment;
+        // Cached: AdsRemoved is polled every frame by the interstitial timer, and a scene-wide search there cost about 0.5 ms.
+        MinerEquipment Equipment => equipment ? equipment : equipment = FindFirstObjectByType<MinerEquipment>();
+        public bool AdsRemoved => Equipment && Equipment.State.removeAds;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetInstance() { Instance = null; }
         void Awake() { if (Instance && Instance != this) { enabled = false; return; } Instance = this; alive = true; }
         // Only the explicit service-owner entry point may start purchasing.
