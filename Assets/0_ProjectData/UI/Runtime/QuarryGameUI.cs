@@ -112,7 +112,7 @@ namespace Bulldozer.UI {
    foreach(var g in cartRow.GetComponentsInChildren<CanvasGroup>(true))g.alpha=1;
    TMP_Text Child(string n)=>cartRow.Find(n)?.GetComponent<TMP_Text>();
    var title=Child("Name");if(title)title.text="CART";
-   var icon=cartRow.Find("Icon");var iconImage=icon?icon.GetComponent<UnityEngine.UI.Image>():null;if(iconImage&&cartIcon){iconImage.sprite=cartIcon;iconImage.preserveAspect=true;}
+   var icon=cartRow.Find("Icon");var iconImage=icon?icon.GetComponent<UnityEngine.UI.Image>():null;if(iconImage&&cartIcon){iconImage.sprite=cartIcon;iconImage.preserveAspect=true;iconImage.useSpriteMesh=true;/* the Cart sprite outline cuts out the cash bundle beside it in the atlas */}
    var buy=cartRow.Find("Buy").GetComponent<UnityEngine.UI.Button>();buy.onClick=new UnityEngine.UI.Button.ButtonClickedEvent();buy.onClick.AddListener(()=>Purchase(CartRow));
    Array.Resize(ref upgradeCards,4);upgradeCards[CartRow]=cartRow.GetComponent<UnityEngine.UI.Image>();
    Array.Resize(ref upgradeIcons,4);upgradeIcons[CartRow]=(RectTransform)icon;

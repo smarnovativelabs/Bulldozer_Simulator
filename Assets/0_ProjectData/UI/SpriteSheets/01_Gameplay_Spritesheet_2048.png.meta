@@ -766,13 +766,19 @@ TextureImporter:
         serializedVersion: 2
         x: 270
         y: 26
-        width: 334
+        width: 344
         height: 288
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
-      outline: []
+      outline:
+      - - {x: -172, y: -144}
+        - {x: 124, y: -144}
+        - {x: 124, y: 29}
+        - {x: 172, y: 52}
+        - {x: 172, y: 144}
+        - {x: -172, y: 144}
       physicsShape: []
       tessellationDetail: 0
       bones: []

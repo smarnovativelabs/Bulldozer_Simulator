@@ -40,15 +40,26 @@ namespace Bulldozer.Services
             dismissButton = MakeButton(purchaseRoot.transform, "CONTINUE PLAYING", new Vector2(0,-75), new Vector2(320,60), () => { purchaseDismissed = true; });
             countdownRoot = Panel(canvasObject.transform, "Ad Countdown", new Vector2(0,250), new Vector2(500,64), false);
             countdownText = Label(countdownRoot.transform, "Countdown", Vector2.zero, new Vector2(480,60), 26);
+            overlayCanvas = canvasObject.transform;
+            BuildReward();
+            gate.SetActive(false); purchaseRoot.SetActive(false); countdownRoot.SetActive(false);
+            art = Resources.Load<QuarryOverlayArt>("QuarryOverlayArt");
+            if (art && art.boldFont) { StyleGate(); StylePurchase(); }
+        }
+        Transform overlayCanvas;
+        // StyleReward moves the reward button into the gameplay store sheet. That sheet belongs to the gameplay
+        // scene, so every scene load (next excavation, retry, menu) destroys the button with it while this
+        // overlay survives (DontDestroyOnLoad). Build a fresh one whenever that happens.
+        void BuildReward()
+        {
             rewardRoot = new GameObject("Rewarded Cash", typeof(RectTransform));
-            rewardRoot.transform.SetParent(canvasObject.transform, false);
+            rewardRoot.transform.SetParent(overlayCanvas, false);
             var rewardRect = (RectTransform)rewardRoot.transform; // Portrait: above the store sheet, clear of the joystick and cart button.
             rewardRect.anchorMin = rewardRect.anchorMax = new Vector2(.5f,1); rewardRect.anchoredPosition = new Vector2(0,-300);
             rewardButton = MakeButton(rewardRoot.transform, "WATCH VIDEO", Vector2.zero, new Vector2(380,62), () => { Bulldozer.UI.QuarryGameUI.Instance?.feedback.Play(); QuarryOnlineServices.Instance?.WatchReward(); });
             rewardText = rewardButton.GetComponentInChildren<Text>();
-            gate.SetActive(false); purchaseRoot.SetActive(false); countdownRoot.SetActive(false); rewardRoot.SetActive(false);
-            art = Resources.Load<QuarryOverlayArt>("QuarryOverlayArt");
-            if (art && art.boldFont) { StyleGate(); StylePurchase(); }
+            rewardLabel = null; rewardIcon = null;
+            rewardRoot.SetActive(false);
         }
         // ---------- Game-styled service panels (fall back to the legacy placeholders without art) ----------
         QuarryOverlayArt art;
@@ -152,6 +163,7 @@ namespace Bulldozer.Services
             bool countdown=online && online.AdCountdownSeconds>0;
             var ui=Bulldozer.UI.QuarryGameUI.Instance;
             UpdateCountdown(countdown&&!blocked,countdown?Mathf.CeilToInt(online.AdCountdownSeconds):0,ui);
+            if(!rewardRoot)BuildReward(); // destroyed with the previous gameplay scene's store sheet
             rewardRoot.SetActive(!blocked&&ui&&ui.shopPage&&ui.shopPage.activeInHierarchy);
             if(rewardRoot.activeSelf){StyleReward(ui);rewardButton.interactable=online&&online.RewardReady;string label=online&&online.RewardReady?"WATCH AD   <color=#2A6B1E>+$"+online.settings.rewardedCashAmount+"</color>":"AD LOADING...";if(rewardLabel){if(rewardLabel.text!=label)rewardLabel.text=label;}else rewardText.text=label;}
             var store=QuarryStore.Instance;

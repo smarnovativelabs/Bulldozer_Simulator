@@ -28,6 +28,7 @@ namespace Bulldozer.Player
         Transform backpackRoot;Vector3 dock,lastPlayer,lastWheel;float originalSpeed,saveAt,poll;BoxCollider bodyCollider;readonly Collider[] overlaps=new Collider[16];
         void Start()
         {
+            LayoutLoad();
             backpackRoot=equipment.cargoRoot;dock=transform.position;originalSpeed=player.runSpeed;bodyCollider=GetComponent<BoxCollider>();
             equipment.drops.carrierPickup=loadRoot;chassis=wheel?wheel.parent:null;if(chassis)chassisRest=chassis.localRotation;
             var s=equipment.Snapshot;if(s.wheelbarrowUnlocked&&s.barrowPosition!=Vector3.zero)transform.position=s.barrowPosition;
@@ -38,6 +39,40 @@ namespace Bulldozer.Player
             var animator=player.visual.GetComponent<Animator>();
             leftHand=animator.GetBoneTransform(HumanBodyBones.LeftHand);rightHand=animator.GetBoneTransform(HumanBodyBones.RightHand);
             lastPlayer=player.transform.position;lastWheel=transform.position;lastRotation=player.visual.rotation;Refresh();
+        }
+        // Bucket interior in cart-root space (measured on the Base mesh): floor y .50, rim y ~.68,
+        // z .40..1.00. The tray is a V: about +-.20 wide at the floor, +-.30 at the rim. Two chunks across the
+        // floor, three across at rim height, then a heap, so a full cart reads as a load mound and no chunk
+        // pokes through the sloped sides or floats behind the tray.
+        static readonly Vector3 LoadCentre = new Vector3(0, .50f, .65f);
+        static readonly Vector3[] LoadLayout =
+        {
+            new Vector3(-.065f,.09f,-.18f),new Vector3(.065f,.09f,-.17f),
+            new Vector3(-.065f,.09f,0),new Vector3(.065f,.09f,.01f),
+            new Vector3(-.065f,.09f,.17f),new Vector3(.065f,.09f,.16f),
+            new Vector3(-.13f,.18f,-.17f),new Vector3(.01f,.18f,-.16f),new Vector3(.13f,.18f,-.17f),
+            new Vector3(-.13f,.18f,.02f),new Vector3(0,.19f,.03f),new Vector3(.12f,.18f,.02f),
+            new Vector3(-.12f,.18f,.18f),new Vector3(.01f,.18f,.17f),new Vector3(.13f,.18f,.18f),
+            new Vector3(-.10f,.27f,-.12f),new Vector3(.10f,.27f,-.10f),new Vector3(-.10f,.27f,.10f),new Vector3(.10f,.27f,.12f),
+            new Vector3(0,.29f,-.01f),new Vector3(.02f,.35f,-.08f),new Vector3(-.02f,.36f,.06f),
+        };
+        // Pools one slot per possible item up front (cloned from the first scene slot), so any cart level shows its whole load.
+        void LayoutLoad()
+        {
+            if(!loadRoot||loadSlots==null||loadSlots.Length==0||!loadSlots[0])return;
+            int needed=Mathf.Max(loadSlots.Length,Mathf.Min(LoadLayout.Length,Persistence.QuarryBalance.CartCapacity(int.MaxValue)));
+            if(needed>loadSlots.Length)
+            {
+                int old=loadSlots.Length;Array.Resize(ref loadSlots,needed);
+                for(int i=old;i<needed;i++){var go=Instantiate(loadSlots[0].gameObject,loadRoot);go.name="Caddy cargo "+i;go.SetActive(false);loadSlots[i]=go.transform;}
+            }
+            // Straight under the cart root: the slim assembly's 0.88 x-scale would shear rotated chunks.
+            loadRoot.SetParent(transform,false);loadRoot.localPosition=LoadCentre;loadRoot.localRotation=Quaternion.identity;loadRoot.localScale=Vector3.one;
+            for(int i=0;i<loadSlots.Length&&i<LoadLayout.Length;i++)
+            {
+                loadSlots[i].localPosition=LoadLayout[i];
+                loadSlots[i].localRotation=Quaternion.Euler(0,(i*67)%180-90,(i%3-1)*8); // varied yaw and a slight roll, no two neighbours alike
+            }
         }
         public void Interact()
         {

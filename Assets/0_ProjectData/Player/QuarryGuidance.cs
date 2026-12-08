@@ -140,7 +140,7 @@ namespace Bulldozer.Player
             lastDeliveries=s.trucksCompleted;lastLevel=s.damageLevel+s.capacityLevel+s.speedLevel;
             CurrentGoal=goal;Destination=target;currentBody=body;
             tint=goal==Goal.Load||goal==Goal.Upgrade?new Color(.5f,.8f,.66f,.72f):new Color(.93f,.7f,.32f,.72f);
-            if(changed&&goalIcon&&goalSprites!=null&&(int)goal<goalSprites.Length&&goalSprites[(int)goal])goalIcon.sprite=goalSprites[(int)goal];
+            if(changed&&goalIcon&&goalSprites!=null&&(int)goal<goalSprites.Length&&goalSprites[(int)goal]){goalIcon.sprite=goalSprites[(int)goal];goalIcon.useSpriteMesh=true;/* atlas outlines keep neighbouring art (cash beside the Cart) out */}
             if(changed){changedAt=Time.unscaledTime;heading.text=title;message.text=body;stepLabel.text="QUARRY GUIDE  /  "+step+" OF 5";progress.fillAmount=step/5f;accent.color=progress.color=tint;initialized=true;}
             CalculateRoute();
         }
