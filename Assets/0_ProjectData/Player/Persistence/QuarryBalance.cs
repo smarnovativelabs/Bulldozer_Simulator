@@ -8,6 +8,11 @@ namespace Bulldozer.Player.Persistence
         static readonly int[] pickaxe={10,70,180,350,650,1100,1800,2800,4200,6000};
         static readonly int[] rack={15,45,90,150,240,360,520,750,1050,1450,1950,2600,3400,4400,5600};
         static readonly int[] speed={20,75,180,360,650};
+        // Shift star times. Par is 120 s plus 7 s a rock (2 stars); gold is 65% of par (3 stars).
+        // Editor bot (straight paths, no cart, buys upgrades): shift 1, 12 rocks = 113 s; shift 2, 24 rocks = 150 s.
+        // Gold sits ~1.2x that, par ~1.9x, so a fast player earns 3 stars and a relaxed one 2. Retune after device playtests.
+        public static int ShiftTargetSeconds(int rocks)=>120+7*Math.Max(rocks,1);
+        public static int ShiftGoldSeconds(int rocks)=>(int)Math.Round(ShiftTargetSeconds(rocks)*.65);
         public static int DamageCost(int level)=>pickaxe[Math.Min(Math.Max(level,0),pickaxe.Length-1)];
         // Front-loaded pickaxe: the first upgrades double the damage, then +50%, then +1 per level.
         // A 16 HP late-shift rock takes 16 -> 8 -> 4 -> 3 swings over the first three upgrades.

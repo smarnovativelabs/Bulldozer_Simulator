@@ -8,7 +8,7 @@ namespace Bulldozer.Player
     [DefaultExecutionOrder(300)]
     public sealed class QuarryCameraGuidance : MonoBehaviour
     {
-        public const int Refinery=1,Workbench=2,Wheelbarrow=4,PlayerIntro=8;
+        public const int Refinery=1,Workbench=2,Wheelbarrow=4,PlayerIntro=8,CopperRidge=16;
         public QuarryGuidance guide;
         public QuarryWheelbarrow cart;
         public float blendSeconds=.65f,holdSeconds=2f;
@@ -170,7 +170,7 @@ namespace Bulldozer.Player
         public bool TryShow(int cue,Vector3 destination,string title,string body)
         {
             if(!isActiveAndEnabled||Playing||introPrepared||!output||!guide||guide.player.InputBlocked||ModalOpen||
-                (cue!=Refinery&&cue!=Workbench&&cue!=Wheelbarrow&&cue!=PlayerIntro))return false;
+                (cue!=Refinery&&cue!=Workbench&&cue!=Wheelbarrow&&cue!=PlayerIntro&&cue!=CopperRidge))return false;
             var state=guide.equipment.State;
             if((state.guidanceSeenMask&cue)!=0)return false;
             if(cue==PlayerIntro)
@@ -179,16 +179,19 @@ namespace Bulldozer.Player
                 PrepareIntro();return true;
             }
             EnsureCameras();
-            state.guidanceSeenMask|=cue;
+            // State is the live save (read-only): mark the cue on a copy so a failed save changes nothing.
+            var next=guide.equipment.Snapshot;next.guidanceSeenMask|=cue;
             // Persist before taking control; reloads cannot replay a paid-for/seen hint.
-            if(!guide.equipment.Commit(state))return false;
+            if(!guide.equipment.Commit(next))return false;
             homePosition=output.transform.position;homeRotation=output.transform.rotation;
             home.transform.SetPositionAndRotation(homePosition,homeRotation);
             home.Lens=focus.Lens=LensSettings.FromCamera(output);
             Vector3 aim=destination+Vector3.up*.65f;
             Vector3 direction=guide.player.transform.position-destination;direction.y=0;
-            if(direction.sqrMagnitude<1)direction=Vector3.back;
-            focus.transform.position=aim+direction.normalized*(cue==Refinery?5.5f:4.5f)+Vector3.up*(cue==Refinery?5.5f:1.8f);
+            // The ridge is walled on its west side: always frame it from the gate (south).
+            if(direction.sqrMagnitude<1||cue==CopperRidge)direction=Vector3.back;
+            // The ridge reveal frames the lowering gate and the deposits behind it from higher up.
+            focus.transform.position=aim+direction.normalized*(cue==Refinery?5.5f:cue==CopperRidge?7f:4.5f)+Vector3.up*(cue==Refinery?5.5f:cue==CopperRidge?6f:1.8f);
             focus.transform.rotation=Quaternion.LookRotation(aim-focus.transform.position);
             shotBlend=Mathf.Clamp(blendSeconds+Vector3.Distance(homePosition,focus.transform.position)*blendPerMetre,blendSeconds,maxBlendSeconds);
             brain.DefaultBlend=new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut,shotBlend);

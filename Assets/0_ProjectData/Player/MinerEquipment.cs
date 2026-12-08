@@ -129,10 +129,17 @@ namespace Bulldozer.Player
         public bool SaveRefiningProgress(float seconds)
         {
             if(progress==null)return false;
-            // Called every half second: copy the save only when the value really changes.
+            // Called every few seconds and on pause: copy the save only when the value really changes.
             float value=progress.Current.refineryInput.Length>0?seconds:0;
             if(Mathf.Abs(value-progress.Current.refiningSeconds)<.001f)return true;
             var next=Snapshot;next.refiningSeconds=value;
+            return progress.TryCommit(next);
+        }
+        // Star-clock save; timer-only like SaveRefiningProgress.
+        public bool SaveShiftSeconds(float add)
+        {
+            if(progress==null||add<=0)return false;
+            var next=Snapshot;next.shiftSeconds=Mathf.Min(next.shiftSeconds+add,1e6f);
             return progress.TryCommit(next);
         }
         public bool TryBreakIntoDrops(int item,string blockId,Vector3 center,bool tough=false)

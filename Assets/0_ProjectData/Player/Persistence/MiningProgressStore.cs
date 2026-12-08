@@ -43,6 +43,9 @@ namespace Bulldozer.Player.Persistence
         public bool wheelbarrowUnlocked,usingWheelbarrow;
         // Cart capacity upgrades, bought after the cart. Missing on older saves means level 0 (12 ore).
         public int cartLevel;
+        // Star rating: live-play seconds in this excavation, the last result and the running total. Missing on older saves means 0.
+        public float shiftSeconds;
+        public int lastStars,starsTotal;
         public int[] backpackItems=new int[0],barrowItems=new int[0];
         public Vector3 barrowPosition;
         public float refiningSeconds;
@@ -87,7 +90,7 @@ namespace Bulldozer.Player.Persistence
                 && s.fulfilledPurchases.Distinct().Count()==s.fulfilledPurchases.Length
                 && s.contractKind>=QuarryContract.DeliverStone && s.contractKind<=QuarryContract.FinishExcavation
                 && s.contractProgress>=0 && s.contractProgress<=1000
-                && s.guidanceSeenMask>=0 && s.guidanceSeenMask<=15
+                && s.guidanceSeenMask>=0 && s.guidanceSeenMask<=31
                 && s.taskRocks>=0&&s.taskRocks<=1000&&s.taskDense>=0&&s.taskDense<=1000&&s.taskOreMask>=0&&s.taskOreMask<=63
                 && s.taskRefined>=0&&s.taskRefined<=1000&&s.taskDeliveries>=0&&s.taskDeliveries<=1000&&s.taskClaimedMask>=0&&s.taskClaimedMask<=7
                 && s.damageLevel>=0 && s.damageLevel<=10 && s.capacityLevel>=0 && s.capacityLevel<=15
@@ -95,6 +98,7 @@ namespace Bulldozer.Player.Persistence
                 && s.items!=null && s.items.Length==s.cargo && s.items.All(MiningResources.Valid)
                 && s.backpackItems!=null && s.backpackItems.Length<=100000 && s.backpackItems.All(MiningResources.Valid)
                 && s.cartLevel>=0 && s.cartLevel<=QuarryBalance.CartMaxLevel
+                && s.shiftSeconds>=0 && s.shiftSeconds<1e7f && s.lastStars>=0 && s.lastStars<=3 && s.starsTotal>=0
                 && s.barrowItems!=null && s.barrowItems.Length<=QuarryBalance.CartCapacity(s.cartLevel) && s.barrowItems.All(MiningResources.Valid) && Finite(s.barrowPosition)
                 && (!s.usingWheelbarrow || s.wheelbarrowUnlocked&&s.items.Length<=QuarryBalance.CartCapacity(s.cartLevel))
                 && s.refineryInput!=null && s.refineryInput.Length<=StationLimit && s.refineryInput.All(i=>i>=0&&i<6)

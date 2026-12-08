@@ -65,7 +65,7 @@ invalid=MiningSnapshot.Create(0,0);invalid.refiningSeconds=float.NaN;Check(!good
 var round=MiningSnapshot.Create(0,1000);round.damageLevel=2;round.capacityLevel=3;round.speedLevel=1;round.wheelbarrowUnlocked=true;round.removeAds=true;round.fulfilledPurchases=new[]{"purchase-1"};
 for(int i=0;i<10;i++){
 round.depletedBlocks=new[]{"a","b"};round.damagedBlocks=Array.Empty<RockDamageState>();var before=round.coins;
-Check(ExcavationRules.TryComplete(round,new[]{"a","b"},out var paid)&&paid.coins==before+ExcavationRules.Bonus(i),"round "+(i+1)+" pays once");
+Check(ExcavationRules.TryComplete(round,new[]{"a","b"},out var paid)&&paid.coins==before+ExcavationRules.Bonus(i,ExcavationRules.Stars(round.shiftSeconds,2))&&paid.lastStars==ExcavationRules.Stars(round.shiftSeconds,2),"round "+(i+1)+" pays once");
 Check(!ExcavationRules.TryComplete(paid,new[]{"a","b"},out _),"round "+(i+1)+" duplicate completion rejected");
 Check(ExcavationRules.TryAdvance(paid,new[]{"a","b"},out round)&&round.roundIndex==i+1&&round.damageLevel==2&&round.capacityLevel==3&&round.speedLevel==1&&round.wheelbarrowUnlocked&&round.removeAds&&round.fulfilledPurchases.Length==1&&round.depletedBlocks.Length==0&&round.damagedBlocks.Length==0,"round "+(i+1)+" advance retains permanent progress");
 }

@@ -113,7 +113,7 @@ using Bulldozer.Services;
                 { var fired=string.Join(",",QuarryFunnel.Recent); string[] need={"funnel_02_first_hit","funnel_03_first_rock_broken","funnel_04_first_pickup","funnel_05_first_refine_drop","funnel_06_first_collect","funnel_07_first_load","funnel_08_first_delivery","funnel_10_excavation_1_done","excavation_complete=1"};
                   Check(need.All(n=>fired.Contains(n)),"funnel events fire for the first excavation: "+string.Join(" ",need.Where(n=>!fired.Contains(n)))); int a=fired.IndexOf("funnel_02"),b=fired.IndexOf("funnel_08"),c=fired.IndexOf("funnel_10"); Check(a>=0&&a<b&&b<c,"funnel steps fire in play order"); }
                 Check(production.TruckLandings>0&&production.PendingTruckLandings==0,"truck blocks land on their bed slots ("+production.TruckLandings+" landings)");
-                Check(rounds.RewardCountFinished&&rounds.DisplayedCash==equipment.Cash&&rounds.DisplayedBonus==ExcavationRules.Bonus(0),"reward screen counts the bonus up to the saved cash");
+                Check(rounds.RewardCountFinished&&rounds.DisplayedCash==equipment.Cash&&rounds.DisplayedBonus==ExcavationRules.Bonus(0,Mathf.Clamp(equipment.State.lastStars,1,3)),"reward screen counts the star bonus ("+equipment.State.lastStars+" stars, "+(int)equipment.State.shiftSeconds+" s) up to the saved cash");
                 ScreenCapture.CaptureScreenshot("Builds/Android/Reviewed-20261124/ExcavationComplete.png");phase=15;at=Time.unscaledTime;
             }
             else if(phase==15&&Time.unscaledTime-at>.6)

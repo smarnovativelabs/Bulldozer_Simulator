@@ -27,7 +27,7 @@ internal static class ReviewedTesterBuild
             if(!File.ReadAllText(Root+"FullGameplay.txt").Contains("COMPLETE")||!File.ReadAllText(Root+"SaveChecks.txt").Contains("COMPLETE"))throw new Exception("Review checks must pass before build");
             EditorUserBuildSettings.buildAppBundle=false;EditorUserBuildSettings.exportAsGoogleAndroidProject=false;
             File.WriteAllText(Root+"BuildStatus.txt","Building");
-            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=EditorBuildSettings.scenes.Where(s=>s.enabled).Select(s=>s.path).ToArray(),locationPathName=Root+"BulldozerCrush-DigAndMine3D-Tester.apk",target=BuildTarget.Android,options=BuildOptions.None});
+            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=EditorBuildSettings.scenes.Where(s=>s.enabled).Select(s=>s.path).ToArray(),locationPathName=Root+"BulldozerCrush-DigAndMine3D-Tester.apk",target=BuildTarget.Android,options=BuildOptions.None,extraScriptingDefines=new[]{"QUARRY_LOG_VIEWER"}});
             var s=report.summary;
             File.WriteAllText(Root+"BuildReport.txt",s.result+"\nErrors="+s.totalErrors+" Warnings="+s.totalWarnings+" Bytes="+s.totalSize+" Duration="+s.totalTime+"\n"+string.Join("\n",report.steps.SelectMany(step=>step.messages).Where(m=>m.type==LogType.Error||m.type==LogType.Warning).Select(m=>m.content)));
             File.WriteAllText(Root+"BuildStatus.txt",s.result.ToString());

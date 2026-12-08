@@ -412,9 +412,9 @@ TextureImporter:
       name: StarGold
       rect:
         serializedVersion: 2
-        x: 570
+        x: 572
         y: 485
-        width: 132
+        width: 112
         height: 141
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
@@ -434,9 +434,9 @@ TextureImporter:
       name: StarSilver
       rect:
         serializedVersion: 2
-        x: 694
+        x: 689
         y: 485
-        width: 128
+        width: 104
         height: 141
       alignment: 0
       pivot: {x: 0.5, y: 0.5}

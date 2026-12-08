@@ -9,15 +9,23 @@ namespace Bulldozer.Player.Persistence
         public static int Bonus(int roundIndex)=>50+Math.Min(roundIndex,10)*10;
         public static bool CargoSettled(MiningSnapshot s)=>s.items.Length==0&&s.backpackItems.Length==0&&s.barrowItems.Length==0&&s.groundDrops.Length==0&&s.refineryInput.Length==0&&s.refineryOutput.Length==0&&s.loadingQueue.Length==0&&s.truckItems.Length==0;
         public static bool Cleared(MiningSnapshot s,string[] ids)=>ids!=null&&ids.Length>0&&ids.All(id=>Array.IndexOf(s.depletedBlocks,id)>=0)&&CargoSettled(s);
-        public static bool TryComplete(MiningSnapshot s,string[] ids,out MiningSnapshot next)
+        // 1 star for finishing, 2 under par time, 3 under gold time. The bonus grows with the stars.
+        public static int Stars(float seconds,int rocks)=>seconds<=QuarryBalance.ShiftGoldSeconds(rocks)?3:seconds<=QuarryBalance.ShiftTargetSeconds(rocks)?2:1;
+        public static int Bonus(int roundIndex,int stars){int b=Bonus(roundIndex);return stars>=3?b*2:stars==2?b*3/2:b;}
+        // Older callers (editor checks) use the saved clock.
+        public static bool TryComplete(MiningSnapshot s,string[] ids,out MiningSnapshot next)=>TryComplete(s,ids,s.shiftSeconds,out next);
+        public static bool TryComplete(MiningSnapshot s,string[] ids,float seconds,out MiningSnapshot next)
         {
-            next=null;if(s.roundBonusClaimed||!Cleared(s,ids)||s.coins>int.MaxValue-Bonus(s.roundIndex))return false;
-            next=s.Copy();next.coins+=Bonus(s.roundIndex);next.roundBonusClaimed=true;QuarryProgressionRules.Complete(next);return true;
+            seconds=Math.Max(0,seconds);int stars=Stars(seconds,ids==null?0:ids.Length),bonus=Bonus(s.roundIndex,stars);
+            next=null;if(s.roundBonusClaimed||!Cleared(s,ids)||s.coins>int.MaxValue-bonus)return false;
+            next=s.Copy();next.coins+=bonus;next.roundBonusClaimed=true;
+            next.shiftSeconds=Math.Min(seconds,1e6f);next.lastStars=stars;next.starsTotal=s.starsTotal>int.MaxValue-3?int.MaxValue:s.starsTotal+stars;
+            QuarryProgressionRules.Complete(next);return true;
         }
         public static bool TryAdvance(MiningSnapshot s,string[] ids,out MiningSnapshot next)
         {
             next=null;if(!s.roundBonusClaimed||!Cleared(s,ids)||s.roundIndex==int.MaxValue)return false;
-            next=s.Copy();next.roundIndex++;next.roundBonusClaimed=false;next.depletedBlocks=Array.Empty<string>();next.refiningSeconds=0;
+            next=s.Copy();next.roundIndex++;next.roundBonusClaimed=false;next.shiftSeconds=0;next.depletedBlocks=Array.Empty<string>();next.refiningSeconds=0;
             next.damagedBlocks=Array.Empty<RockDamageState>();
             QuarryProgressionRules.ResetContract(next);
             // A new excavation starts on foot. Both inventories are already empty.

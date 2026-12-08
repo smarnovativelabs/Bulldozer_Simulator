@@ -88,7 +88,8 @@ namespace Bulldozer.Player
             else if(equipment.RefineryInputCount==0){processing=0;feeding=false;}
             if(Time.unscaledTime>=nextProgressSave)
             {
-                nextProgressSave=Time.unscaledTime+.5f;
+                // Every 3 s (pause, focus loss and disable also save): fewer main-thread disk writes on low-end storage.
+                nextProgressSave=Time.unscaledTime+3f;
                 equipment.SaveRefiningProgress(processing);
             }
             // The realtime glow costs an extra per-pixel light pass, so it only runs while refining.

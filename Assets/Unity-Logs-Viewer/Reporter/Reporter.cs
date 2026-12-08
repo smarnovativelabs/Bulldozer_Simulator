@@ -303,6 +303,11 @@ public class Reporter : MonoBehaviour
 
 	void Awake()
 	{
+#if !UNITY_EDITOR && !QUARRY_LOG_VIEWER
+		// Store builds: players must not open the log console, and it allocates every frame.
+		// Development builds and the reviewed tester APK (QUARRY_LOG_VIEWER) keep it.
+		if (!Debug.isDebugBuild) { gameObject.SetActive(false); Destroy(gameObject); return; }
+#endif
 		if (!Initialized)
 			Initialize();
 

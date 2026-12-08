@@ -28,6 +28,17 @@ namespace Bulldozer.Player
         [Min(.1f)] public float countDuration=1.1f;
         [Tooltip("HUD groups faded out while the reward screen is up.")]
         public CanvasGroup[] hideWhilePresented;
+        [Header("Star rating (placeholder star sprites; swap with final art)")]
+        [Tooltip("Completion card stars, left to right.")]
+        public UnityEngine.UI.Image[] stars;
+        public TMPro.TMP_Text starNote;
+        public Sprite starGold,starSilver;
+        [Tooltip("HUD shift clock and its small stars.")]
+        public TMPro.TMP_Text shiftTimer;
+        public UnityEngine.UI.Image[] shiftStars;
+        float pendingSeconds,nextShiftFlush;int shownSecond=-1,shownHudStars=-1;
+        // Saved seconds plus the unsaved part (flushed every 10 s and on pause).
+        public float ShiftSeconds=>equipment.State.shiftSeconds+pendingSeconds;
         string[] ids;
         float nextPoll;
         bool presented,transitioning;
@@ -51,11 +62,56 @@ namespace Bulldozer.Player
                 fadeTween=fade.DOFade(0,.4f).SetUpdate(true).SetLink(gameObject).OnComplete(()=>{fade.blocksRaycasts=false;if(!presented)player.ExcavationInputBlocked=false;});
             }
         }
-        void Update(){if(Time.unscaledTime>=nextPoll){nextPoll=Time.unscaledTime+.4f;Evaluate();}}
+        void Update(){TickShift();if(Time.unscaledTime>=nextPoll){nextPoll=Time.unscaledTime+.4f;Evaluate();}}
+        // The star clock counts live play only: not while a panel, camera hint, ad, pause or the reward screen is up.
+        void TickShift()
+        {
+            if(ids==null||presented||transitioning||equipment.State.roundBonusClaimed)return;
+            if(Time.timeScale>0&&Application.isFocused&&!player.InputBlocked)pendingSeconds+=Mathf.Min(Time.unscaledDeltaTime,.25f);
+            // Throttled: a failed save (full storage, read-only save) must not retry every frame.
+            if(pendingSeconds>=10&&Time.unscaledTime>=nextShiftFlush)FlushShift();
+            UpdateShiftHud();
+        }
+        void FlushShift()
+        {
+            if(pendingSeconds<=0||transitioning||equipment.State.roundBonusClaimed)return;
+            nextShiftFlush=Time.unscaledTime+10;
+            // Timer-only save: Commit would restart the cargo flight animations on every flush.
+            if(equipment.SaveShiftSeconds(pendingSeconds))pendingSeconds=0;
+        }
+        void OnApplicationPause(bool paused){if(paused&&equipment)FlushShift();}
+        void OnApplicationFocus(bool focused){if(!focused&&equipment)FlushShift();}
+        static string Clock(int seconds)=>(seconds/60)+":"+(seconds%60).ToString("00");
+        // Text changes once a second at most; the stars only when one is lost.
+        void UpdateShiftHud()
+        {
+            if(!shiftTimer)return;
+            float t=ShiftSeconds;int sec=(int)t,target=QuarryBalance.ShiftTargetSeconds(ids.Length),gold=QuarryBalance.ShiftGoldSeconds(ids.Length);
+            int now=ExcavationRules.Stars(t,ids.Length);
+            if(sec!=shownSecond)
+            {
+                shownSecond=sec;int next=now==3?gold:now==2?target:-1;
+                shiftTimer.text=Clock(sec)+(next>0?"<color=#AEB8BC> / "+Clock(next)+"</color>":"");
+                shiftTimer.color=now==1?new Color(1,.55f,.45f):Color.white;
+            }
+            if(now!=shownHudStars&&shiftStars!=null)
+            {
+                bool drop=shownHudStars>now;shownHudStars=now;
+                for(int i=0;i<shiftStars.Length;i++)
+                {
+                    var star=shiftStars[i];if(!star)continue;bool lit=i<now;
+                    star.sprite=lit?starGold:starSilver;star.color=lit?Color.white:new Color(1,1,1,.45f);
+                    if(drop&&i==now){star.rectTransform.DOKill(true);star.rectTransform.DOPunchScale(Vector3.one*.5f,.35f,6,.5f).SetUpdate(true);}
+                }
+            }
+        }
         public bool TryComplete()
         {
-            if(transitioning||!ExcavationRules.TryComplete(equipment.State,ids,out var next))return false;
-            return equipment.Commit(next);
+            if(transitioning||!ExcavationRules.TryComplete(equipment.State,ids,ShiftSeconds,out var next))return false;
+            if(!equipment.Commit(next))return false;
+            pendingSeconds=0;
+            Bulldozer.Services.QuarryFunnel.Send("excavation_stars",next.lastStars);Bulldozer.Services.QuarryFunnel.Send("excavation_seconds",(long)next.shiftSeconds);
+            return true;
         }
         public void Evaluate()
         {
@@ -86,7 +142,12 @@ namespace Bulldozer.Player
         void Present(MiningSnapshot s)
         {
             Bulldozer.Services.QuarryFunnel.ExcavationComplete((long)s.roundIndex+1);
-            int bonus=ExcavationRules.Bonus(s.roundIndex),cash=s.coins,startCash=Mathf.Max(0,cash-bonus);
+            int starCount=Mathf.Clamp(s.lastStars,1,3),bonus=ExcavationRules.Bonus(s.roundIndex,starCount),cash=s.coins,startCash=Mathf.Max(0,cash-bonus);
+            bonusTag=starCount==3?"  <color=#F5C04A>x2</color>":starCount==2?"  <color=#F5C04A>x1.5</color>":"";
+            bool starred=stars!=null&&stars.Length==3&&starGold;
+            if(starNote)starNote.text=StarNote(s,starCount);
+            // Stars pop first, then the bonus counts up.
+            float countAt=starred?1.15f:.45f;
             string round=((long)s.roundIndex+1).ToString();
             bool rich=rewardText&&cashText;
             if(rich)
@@ -117,15 +178,23 @@ namespace Bulldozer.Player
             if(rich)
             {
                 int lastTick=-1;
-                rewardSequence.Insert(.45f,DOVirtual.Float(0,1,countDuration,t=>{
+                rewardSequence.Insert(countAt,DOVirtual.Float(0,1,countDuration,t=>{
                     SetReward(Mathf.RoundToInt(bonus*t));SetCash(startCash+Mathf.RoundToInt((cash-startCash)*t));
                     int tick=Mathf.FloorToInt(t*14);if(tick!=lastTick&&t<1){lastTick=tick;QuarryAudio.PlayUI(QuarryAudio.UiCue.Tick,1+t*.6f);}
                 }).SetEase(Ease.OutCubic));
-                rewardSequence.InsertCallback(.45f+countDuration,()=>{SetReward(bonus);SetCash(cash);QuarryAudio.PlayUI(QuarryAudio.UiCue.Cash);QuarryHaptics.Play(QuarryHaptics.Kind.Cash);});
-                rewardSequence.Insert(.45f+countDuration,rewardText.transform.DOPunchScale(Vector3.one*.18f,.35f,6,.5f));
-                rewardSequence.Insert(.45f+countDuration,cashText.transform.DOPunchScale(Vector3.one*.12f,.35f,6,.5f));
+                rewardSequence.InsertCallback(countAt+countDuration,()=>{SetReward(bonus);SetCash(cash);QuarryAudio.PlayUI(QuarryAudio.UiCue.Cash);QuarryHaptics.Play(QuarryHaptics.Kind.Cash);});
+                rewardSequence.Insert(countAt+countDuration,rewardText.transform.DOPunchScale(Vector3.one*.18f,.35f,6,.5f));
+                rewardSequence.Insert(countAt+countDuration,cashText.transform.DOPunchScale(Vector3.one*.12f,.35f,6,.5f));
             }
-            float buttonAt=rich?.45f+countDuration*.6f:.3f;
+            if(starred)for(int i=0;i<3;i++)
+            {
+                var star=stars[i];if(!star)continue;bool got=i<starCount;int n=i;
+                star.sprite=got?starGold:(starSilver?starSilver:starGold);star.color=got?Color.white:new Color(1,1,1,.35f);
+                var r=star.rectTransform;r.localScale=Vector3.zero;float at=.4f+i*.22f;
+                rewardSequence.Insert(at,r.DOScale(1,.35f).SetEase(Ease.OutBack,got?3f:1f));
+                if(got)rewardSequence.InsertCallback(at,()=>{QuarryAudio.PlayUI(QuarryAudio.UiCue.Tick,1.2f+n*.3f);QuarryHaptics.Play(QuarryHaptics.Kind.Pickup);});
+            }
+            float buttonAt=rich?countAt+countDuration*.6f:.3f;
             button.localScale=Vector3.zero;
             rewardSequence.Insert(buttonAt,button.DOScale(1,.35f).SetEase(Ease.OutBack));
             rewardSequence.InsertCallback(buttonAt+.35f,()=>nextButton.interactable=!transitioning);
@@ -135,7 +204,16 @@ namespace Bulldozer.Player
             });
             panelTween=rewardSequence;
         }
-        void SetReward(int value){DisplayedBonus=value;if(rewardText)rewardText.text="<size=30%><color=#AEB8BC>COMPLETION BONUS</color></size>\n+$"+value;}
+        string bonusTag="";
+        void SetReward(int value){DisplayedBonus=value;if(rewardText)rewardText.text="<size=30%><color=#AEB8BC>COMPLETION BONUS</color>"+bonusTag+"</size>\n+$"+value;}
+        // Time taken and what the next star needed. The running total is kept for future unlocks.
+        string StarNote(MiningSnapshot s,int starCount)
+        {
+            string time="TIME "+Clock((int)s.shiftSeconds),total="\n<size=80%><color=#8E9AA0>TOTAL STARS  "+s.starsTotal+"</color></size>";
+            if(starCount>=3)return "<color=#F5C04A>PERFECT SHIFT!</color>   "+time+total;
+            int rocks=ids==null?0:ids.Length,next=starCount==2?QuarryBalance.ShiftGoldSeconds(rocks):QuarryBalance.ShiftTargetSeconds(rocks);
+            return time+"   <color=#AEB8BC>Under "+Clock(next)+" = "+(starCount+1)+" stars</color>"+total;
+        }
         void SetCash(int value){DisplayedCash=value;if(cashText)cashText.text="CASH  $"+value;}
         public void NextRound()
         {
